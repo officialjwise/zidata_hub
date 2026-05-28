@@ -1,0 +1,76 @@
+name: Code Quality
+
+# Runs only on pull-request — main-branch coverage is already in ci.yml.
+# Splitting these means we don't pay for two full CI runs per push to main.
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: [self-hosted, linux, vm-backend]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint:check
+
+      - name: Check TypeScript types
+        run: npx tsc --noEmit
+
+      - name: Run unit tests with coverage
+        run: npm run test:cov
+
+      - name: Security audit (advisory)
+        run: npm run security:audit
+        continue-on-error: true
+
+      - name: Upload coverage to Codecov
+        if: always()
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage/lcov.info
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  security-scan:
+    runs-on: [self-hosted, linux, vm-backend]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: OWASP-style dependency audit (HTML report)
+        run: npm run security:audit:html
+        continue-on-error: true
+
+      - name: Upload security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit
+          path: audit.html
+          if-no-files-found: ignore

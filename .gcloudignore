@@ -1,0 +1,44 @@
+# Cloud Build upload context — keep tiny so submits are fast.
+# Anything not listed in .dockerignore that the build doesn't need: exclude.
+
+# Local build artifacts
+node_modules/
+dist/
+coverage/
+.nyc_output/
+
+# Sibling repo
+frontend/
+
+# Secrets & local-only state
+.env
+.env.*
+.env.bak
+*.env.bak
+keys/private.pem
+keys/public.pem
+
+# Dev tooling output
+*.log
+.DS_Store
+.cache/
+.temp/
+.tmp/
+
+# Git metadata (Cloud Build doesn't need history)
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Tests + docs not needed for the runtime image
+test/
+*.spec.ts
+*.test.ts
+docs/
+*.postman_*
+*.md
+k6-run.txt
+load-test.js

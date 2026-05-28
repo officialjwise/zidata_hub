@@ -1,0 +1,1780 @@
+{
+  "info": {
+    "_postman_id": "zibidata-v4-complete-2026",
+    "name": "ZibiData Telecom Fintech \u2014 v5 (Complete)",
+    "description": "v5 adds 21 endpoints across guest checkout, customer wallet retries, agent JWT mirror, admin treasury / wallet adjustments, the Paystack webhook simulator, and per-agent pricing overrides. See sections 13\u201316.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Auto-generate an idempotency key per request when {{idempotency_key}} is not pinned.",
+          "if (!pm.environment.get('idempotency_key_pinned')) {",
+          "  pm.environment.set('idempotency_key', require('uuid').v4 ? require('uuid').v4() : pm.variables.replaceIn('{{$guid}}'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1 \u00b7 Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_user_email}}\",\n  \"password\": \"{{test_user_password}}\",\n  \"name\": \"Test User\",\n  \"phoneNumber\": \"{{test_phone_number}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.access_token) {",
+                  "  pm.environment.set('access_token', j.data.access_token);",
+                  "  if (j.data.refresh_token) pm.environment.set('refresh_token', j.data.refresh_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_user_email}}\",\n  \"password\": \"{{test_user_password}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/login"
+          }
+        },
+        {
+          "name": "Verify MFA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaSessionId\": \"{{mfa_session_id}}\",\n  \"otp\": \"{{mfa_otp}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/verify-mfa"
+          }
+        },
+        {
+          "name": "Refresh Tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Refresh-Token",
+                "value": "{{refresh_token}}"
+              }
+            ],
+            "url": "{{base_url}}/auth/refresh"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/auth/logout"
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_user_email}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/forgot-password"
+          }
+        },
+        {
+          "name": "Reset Password (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"newPassword\": \"NewSecurePass!23\"\n}"
+            },
+            "url": "{{base_url}}/auth/reset-password"
+          }
+        },
+        {
+          "name": "Send Account Verification OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"email\"\n}"
+            },
+            "url": "{{base_url}}/auth/verification/send-otp"
+          }
+        },
+        {
+          "name": "Verify Account OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"email\",\n  \"otp\": \"{{verification_otp}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/verification/verify-otp"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 \u00b7 Users",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/profile"
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"phoneNumber\": \"+233501234567\"\n}"
+            },
+            "url": "{{base_url}}/users/profile"
+          }
+        },
+        {
+          "name": "Delete Profile (soft)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/users/profile"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 \u00b7 Saved Recipients",
+      "description": "Registered users (customers + agents) can save phone numbers + optional labels + preferred network so the dashboard's recent-recipients picker can default the next order without re-typing. Soft-deleted; partial-unique on (user_id, phone_number). Max 50 per user.",
+      "item": [
+        {
+          "name": "List Recipients",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/recipients"
+          }
+        },
+        {
+          "name": "Create Recipient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.id) pm.environment.set('recipient_id', j.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"0501234567\",\n  \"label\": \"Mum\",\n  \"network\": \"MTN\"\n}"
+            },
+            "url": "{{base_url}}/users/recipients"
+          }
+        },
+        {
+          "name": "Update Recipient",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Big Brother\",\n  \"network\": \"TELECEL\"\n}"
+            },
+            "url": "{{base_url}}/users/recipients/{{recipient_id}}"
+          }
+        },
+        {
+          "name": "Delete Recipient (soft)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/users/recipients/{{recipient_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 \u00b7 Catalog",
+      "item": [
+        {
+          "name": "List Bundles (paginated)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bundles?page=1&limit=20"
+          }
+        },
+        {
+          "name": "List Bundles (filtered)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bundles?network=MTN&type=data&page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get Bundle By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bundles/{{bundle_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 \u00b7 Orders",
+      "item": [
+        {
+          "name": "Create Order (customer/Paystack flow)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.id) {",
+                  "  pm.environment.set('order_id', j.data.id);",
+                  "  pm.environment.set('order_reference', j.data.referenceCode);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bundleId\": \"{{bundle_id}}\",\n  \"phoneNumber\": \"0501234567\",\n  \"idempotencyKey\": \"{{idempotency_key}}\"\n}"
+            },
+            "url": "{{base_url}}/orders"
+          }
+        },
+        {
+          "name": "Order History",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/orders/history?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get Order By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Update Order (only PENDING_PAYMENT)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"0507654321\",\n  \"email\": \"alt@example.com\"\n}"
+            },
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Delete Order (only PENDING_PAYMENT, soft)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "Public Status by Reference",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/orders/{{order_reference}}/status"
+          }
+        },
+        {
+          "name": "Download Receipt (HTML, FULFILLED only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}/receipt.html"
+          },
+          "description": "Returns raw HTML (Content-Type: text/html). 404 if order is not FULFILLED. Customers print \u2192 save as PDF."
+        }
+      ]
+    },
+    {
+      "name": "6 \u00b7 Payments",
+      "item": [
+        {
+          "name": "Initialize Paystack Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.reference) pm.environment.set('paystack_reference', j.data.reference);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{order_id}}\"\n}"
+            },
+            "url": "{{base_url}}/payments/initialize"
+          }
+        },
+        {
+          "name": "Paystack Webhook (simulate charge.success)",
+          "description": "For dev only \u2014 production receives this from Paystack directly. Requires X-Paystack-Signature header matching PAYSTACK_WEBHOOK_SECRET.",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Paystack-Signature",
+                "value": "{{paystack_signature}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": { \"reference\": \"{{paystack_reference}}\", \"status\": \"success\", \"amount\": 400 }\n}"
+            },
+            "url": "{{base_url}}/payments/webhooks/paystack"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 \u00b7 Wallet",
+      "item": [
+        {
+          "name": "Get Balance",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/wallet/balance"
+          }
+        },
+        {
+          "name": "Ledger (paginated)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/wallet/ledger?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Initiate Deposit (AGENT only \u2014 RolesGuard rejects customers)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100\n}"
+            },
+            "url": "{{base_url}}/wallet/deposit"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 \u00b7 Agents (super-admin management)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{admin_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "description": "Endpoints under /agents require @Roles(SUPER_ADMIN). Use admin_token, not the regular access_token.",
+      "item": [
+        {
+          "name": "Create Agent (promote a user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.id) pm.environment.set('agent_id', j.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{agent_user_id}}\",\n  \"businessName\": \"Mensah Telecom Resellers\",\n  \"businessPhone\": \"+233241234567\",\n  \"tier\": \"silver\",\n  \"commissionRate\": 0.05\n}"
+            },
+            "url": "{{base_url}}/agents"
+          }
+        },
+        {
+          "name": "List Agents",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/agents?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get Agent By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/agents/{{agent_id}}"
+          }
+        },
+        {
+          "name": "Update Agent",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tier\": \"gold\",\n  \"commissionRate\": 0.07\n}"
+            },
+            "url": "{{base_url}}/agents/{{agent_id}}"
+          }
+        },
+        {
+          "name": "Activate Agent",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/agents/{{agent_id}}/activate"
+          }
+        },
+        {
+          "name": "Suspend Agent",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/agents/{{agent_id}}/suspend"
+          }
+        },
+        {
+          "name": "Issue API Key (plaintext shown ONCE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.plaintext) pm.environment.set('agent_api_key', j.data.plaintext);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Production server key\",\n  \"scopes\": [\"orders:write\", \"wallet:read\"]\n}"
+            },
+            "url": "{{base_url}}/agents/{{agent_id}}/api-keys"
+          }
+        },
+        {
+          "name": "List API Keys",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/agents/{{agent_id}}/api-keys"
+          }
+        },
+        {
+          "name": "Revoke API Key",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/agents/{{agent_id}}/api-keys/{{api_key_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9 \u00b7 Agent API (x-api-key)",
+      "auth": {
+        "type": "noauth"
+      },
+      "description": "Agent-facing surface authenticated via the x-api-key header (NOT JWT). After issuing a key above, copy the plaintext into {{agent_api_key}}. All endpoints below pre-set the x-api-key header.",
+      "item": [
+        {
+          "name": "GET /agent/me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/agent/me"
+          }
+        },
+        {
+          "name": "GET /agent/wallet/balance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/agent/wallet/balance"
+          }
+        },
+        {
+          "name": "GET /agent/wallet/ledger",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/agent/wallet/ledger"
+          }
+        },
+        {
+          "name": "POST /agent/orders (place a bundle order via wallet)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.id) {",
+                  "  pm.environment.set('agent_order_id', j.data.id);",
+                  "  pm.environment.set('agent_order_reference', j.data.referenceCode);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bundleId\": \"{{bundle_id}}\",\n  \"phoneNumber\": \"0501234567\",\n  \"idempotencyKey\": \"{{idempotency_key}}\"\n}"
+            },
+            "url": "{{base_url}}/agent/orders"
+          }
+        },
+        {
+          "name": "GET /agent/commissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/agent/commissions"
+          }
+        },
+        {
+          "name": "POST /agent/webhooks (subscribe \u2014 secret shown ONCE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j && j.data && j.data.id) pm.environment.set('webhook_subscription_id', j.data.id);",
+                  "if (j && j.data && j.data.secret) pm.environment.set('webhook_signing_secret', j.data.secret);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://your-server.example.com/telecom-webhooks\",\n  \"eventTypes\": [\"purchase.success\", \"purchase.failed\", \"wallet.updated\"]\n}"
+            },
+            "url": "{{base_url}}/agent/webhooks"
+          }
+        },
+        {
+          "name": "GET /agent/webhooks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/agent/webhooks"
+          }
+        },
+        {
+          "name": "DELETE /agent/webhooks/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{agent_api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/agent/webhooks/{{webhook_subscription_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 \u00b7 Admin \u2014 Core",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{admin_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "List Orders",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/orders?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Create Bundle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"MTN 1GB Daily\",\n  \"description\": \"Daily 1GB pack\",\n  \"network\": \"MTN\",\n  \"bundleType\": \"data\",\n  \"amount\": 4.00,\n  \"agentAmount\": 3.80,\n  \"providerCode\": \"18\",\n  \"dataVolume\": \"1024MB\",\n  \"validityDays\": 1\n}"
+            },
+            "url": "{{base_url}}/admin/bundles"
+          }
+        },
+        {
+          "name": "List Bundles",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/bundles"
+          }
+        },
+        {
+          "name": "Get Bundle (admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/bundles/{{bundle_id}}"
+          }
+        },
+        {
+          "name": "Update Bundle (includes agentAmount)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 4.50,\n  \"agentAmount\": 4.20\n}"
+            },
+            "url": "{{base_url}}/admin/bundles/{{bundle_id}}"
+          }
+        },
+        {
+          "name": "Delete Bundle (soft)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/admin/bundles/{{bundle_id}}"
+          }
+        },
+        {
+          "name": "Restore Bundle",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/admin/bundles/{{bundle_id}}/restore"
+          }
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/users?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/users/{{user_id}}"
+          }
+        },
+        {
+          "name": "Update User Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}"
+            },
+            "url": "{{base_url}}/admin/users/{{user_id}}/status"
+          }
+        },
+        {
+          "name": "Update User Role",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"super_admin\"\n}"
+            },
+            "url": "{{base_url}}/admin/users/{{user_id}}/role"
+          }
+        },
+        {
+          "name": "List Audit Logs",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/audit-logs?page=1&limit=50"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 \u00b7 Admin \u2014 Observability",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{admin_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "description": "Operational read-only views over refunds, commissions, and outbound webhook deliveries. Use the ops/summary endpoint for a quick dashboard tile.",
+      "item": [
+        {
+          "name": "Ops Summary (grouped counts)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/ops/summary"
+          }
+        },
+        {
+          "name": "List Refunds",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/refunds?page=1&limit=20"
+          }
+        },
+        {
+          "name": "List Refunds (filtered)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/refunds?status=succeeded&createdAfter=2026-01-01T00:00:00Z"
+          }
+        },
+        {
+          "name": "List Commissions",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/commissions?page=1&limit=20"
+          }
+        },
+        {
+          "name": "List Commissions (by agent)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/commissions?agentId={{agent_id}}"
+          }
+        },
+        {
+          "name": "List Webhook Deliveries",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/webhook-deliveries?page=1&limit=20"
+          }
+        },
+        {
+          "name": "List Webhook Deliveries (exhausted)",
+          "description": "Surface deliveries that gave up after the full backoff ladder \u2014 operator attention required.",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/webhook-deliveries?status=exhausted"
+          }
+        },
+        {
+          "name": "List Webhook Deliveries (by agent + event)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/webhook-deliveries?agentId={{agent_id}}&eventType=purchase.success"
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 \u00b7 Admin \u2014 Supplier (JestDataPlug)",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{admin_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "description": "Read + sync endpoints for the upstream bundle supplier. Profile is the credential health check; balance is the prepaid wallet monitoring; sync-bundles imports the supplier catalogue into our bundles table with default markup pricing.",
+      "item": [
+        {
+          "name": "Profile (credential health check)",
+          "description": "Returns {healthy: true, role, accountName, accountId, status} on success. {healthy: false, reason} when the supplier rejects our credentials or is unreachable. Run this after rotating creds and as a pre-deploy smoke test.",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/supplier/profile"
+          }
+        },
+        {
+          "name": "Wallet Balance",
+          "description": "Returns the prepaid balance we have with the supplier. Monitor this \u2014 when it runs low, place_order starts failing with 'Insufficient wallet balance'.",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/admin/supplier/balance"
+          }
+        },
+        {
+          "name": "Sync Bundles from Supplier",
+          "description": "Pulls JestDataPlug's catalogue and reconciles against our bundles table. New bundles are INSERTED with default markup (retail=cost\u00d71.15, agent=cost\u00d71.05); existing bundles get is_active refreshed but prices are NEVER overwritten. Returns a sync report with fetched/inserted/updated/skipped counts.",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/admin/supplier/sync-bundles"
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 \u00b7 Orders \u2014 Guest & Wallet pay (P0)",
+      "item": [
+        {
+          "name": "Guest checkout (public)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/orders/guest/checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "orders",
+                "guest",
+                "checkout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bundleId\": \"{{bundle_id}}\",\n  \"phoneNumber\": \"0241234567\",\n  \"email\": \"guest@example.com\",\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create order + pay-with-wallet in one shot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bundleId\": \"{{bundle_id}}\",\n  \"phoneNumber\": \"0241234567\",\n  \"idempotencyKey\": \"{{$guid}}\",\n  \"paymentMethod\": \"wallet\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pay an existing order from wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/orders/{{order_id}}/pay-with-wallet",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "orders",
+                "{{order_id}}",
+                "pay-with-wallet"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 \u00b7 Agent (JWT mirror /me/agent/*)",
+      "item": [
+        {
+          "name": "Get my agent profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent"
+              ]
+            }
+          }
+        },
+        {
+          "name": "My wallet balance",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/wallet/balance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "wallet",
+                "balance"
+              ]
+            }
+          }
+        },
+        {
+          "name": "My wallet ledger",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/wallet/ledger",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "wallet",
+                "ledger"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Place an order (JWT \u2014 alternative to x-api-key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/orders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bundleId\": \"{{bundle_id}}\",\n  \"phoneNumber\": \"0241234567\",\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "My commissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/commissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "commissions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my webhook subscriptions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "webhooks"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create webhook subscription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "webhooks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://example.com/webhook\",\n  \"eventTypes\": [\n    \"purchase.success\",\n    \"purchase.failed\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete webhook subscription",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/webhooks/{{webhook_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "webhooks",
+                "{{webhook_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List my API keys",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/api-keys",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "api-keys"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Issue API key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/api-keys",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "api-keys"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Production server\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Revoke API key",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/me/agent/api-keys/{{api_key_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "me",
+                "agent",
+                "api-keys",
+                "{{api_key_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 \u00b7 Admin \u2014 Treasury & Wallet adjustments",
+      "item": [
+        {
+          "name": "Treasury snapshot",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/treasury",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "treasury"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lookup wallet by userId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/wallets/by-user/{{user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "wallets",
+                "by-user",
+                "{{user_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Wallet ledger (paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/wallets/{{wallet_id}}/ledger",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "wallets",
+                "{{wallet_id}}",
+                "ledger"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Wallet adjustment \u2014 CREDIT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/wallets/{{wallet_id}}/adjust",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "wallets",
+                "{{wallet_id}}",
+                "adjust"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation\": \"credit\",\n  \"amount\": 10.0,\n  \"reason\": \"Goodwill credit for outage on 2026-05-22\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Wallet adjustment \u2014 DEBIT (overdraft-protected)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/wallets/{{wallet_id}}/adjust",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "wallets",
+                "{{wallet_id}}",
+                "adjust"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation\": \"debit\",\n  \"amount\": 5.0,\n  \"reason\": \"Reversal of mistaken bonus credit\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Wallet adjustment \u2014 REVERSE a specific ledger entry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/wallets/{{wallet_id}}/adjust",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "wallets",
+                "{{wallet_id}}",
+                "adjust"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation\": \"reverse\",\n  \"reverseLedgerEntryId\": \"{{ledger_entry_id}}\",\n  \"reason\": \"Manual correction for stuck order TXN-D94FD72D5741\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 \u00b7 Admin \u2014 Paystack Simulator + Per-agent pricing",
+      "item": [
+        {
+          "name": "Simulator status (is it enabled?)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/paystack/simulator/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "paystack",
+                "simulator",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Simulate Paystack charge.success (env-gated)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/paystack/simulate-webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "paystack",
+                "simulate-webhook"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reference\": \"WLT-7C3F12_1716393945000\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List per-agent pricing overrides",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/agents/{{agent_id}}/pricing",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "agents",
+                "{{agent_id}}",
+                "pricing"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Upsert per-agent pricing override",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/agents/{{agent_id}}/pricing",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "agents",
+                "{{agent_id}}",
+                "pricing"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bundleId\": \"{{bundle_id}}\",\n  \"agentAmount\": 2.5,\n  \"notes\": \"VIP partnership discount\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove per-agent pricing override (revert to global)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/agents/{{agent_id}}/pricing/{{bundle_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "agents",
+                "{{agent_id}}",
+                "pricing",
+                "{{bundle_id}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": []
+}

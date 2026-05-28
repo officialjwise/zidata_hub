@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to Telecom Fintech</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f4f4f4;
+    }
+    .container {
+      background-color: #ffffff;
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center;
+      border-bottom: 3px solid #007bff;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #007bff;
+      margin: 0;
+      font-size: 28px;
+    }
+    .content {
+      margin: 20px 0;
+    }
+    .content h2 {
+      color: #007bff;
+      font-size: 20px;
+      margin-top: 0;
+    }
+    .content p {
+      margin: 10px 0;
+      line-height: 1.8;
+    }
+    .cta-button {
+      display: inline-block;
+      background-color: #007bff;
+      color: white;
+      padding: 12px 30px;
+      text-decoration: none;
+      border-radius: 4px;
+      margin: 20px 0;
+      font-weight: bold;
+    }
+    .cta-button:hover {
+      background-color: #0056b3;
+    }
+    .features {
+      background-color: #f8f9fa;
+      border-left: 4px solid #007bff;
+      padding: 15px;
+      margin: 20px 0;
+    }
+    .features ul {
+      margin: 10px 0;
+      padding-left: 20px;
+    }
+    .features li {
+      margin: 8px 0;
+    }
+    .footer {
+      border-top: 1px solid #ddd;
+      padding-top: 20px;
+      margin-top: 30px;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+    }
+    .security-note {
+      background-color: #e7f3ff;
+      border: 1px solid #b3d9ff;
+      border-radius: 4px;
+      padding: 15px;
+      margin: 20px 0;
+      color: #004085;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎉 Welcome to Telecom Fintech!</h1>
+    </div>
+
+    <div class="content">
+      <h2>Hi {{NAME}},</h2>
+      <p>Thank you for joining Telecom Fintech! We're excited to have you on board. Your account has been successfully created and is ready to use.</p>
+
+      <div class="features">
+        <strong>Here's what you can do now:</strong>
+        <ul>
+          <li>✅ Purchase mobile data bundles at competitive rates</li>
+          <li>✅ Make quick and secure payments via multiple channels</li>
+          <li>✅ Track your purchase history and transactions</li>
+          <li>✅ Set up automatic bundle renewals</li>
+          <li>✅ Access 24/7 customer support</li>
+        </ul>
+      </div>
+
+      <p><strong>Your Account Details:</strong></p>
+      <p>
+        Email: {{EMAIL}}<br>
+        Phone: {{PHONE}}<br>
+        Account Created: {{CREATED_AT}}
+      </p>
+
+      <div class="security-note">
+        <strong>🔒 Security Tip:</strong> Never share your password with anyone. We will never ask for your password via email. Keep your account information confidential to protect your personal data.
+      </div>
+
+      <p>
+        <a href="{{APP_URL}}/dashboard" class="cta-button">Go to Dashboard</a>
+      </p>
+
+      <p>If you have any questions or need assistance, our support team is here to help:</p>
+      <p>
+        Phone: {{SUPPORT_PHONE}}<br>
+        Email: {{SUPPORT_EMAIL}}<br>
+        Available: Monday - Friday, 9 AM - 6 PM GMT
+      </p>
+    </div>
+
+    <div class="footer">
+      <p>&copy; {{CURRENT_YEAR}} Telecom Fintech. All rights reserved.</p>
+      <p>This is an automated message. Please do not reply to this email.</p>
+    </div>
+  </div>
+</body>
+</html>

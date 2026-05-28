@@ -1,0 +1,6711 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "AppController_healthCheck",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Service is healthy"
+          }
+        },
+        "summary": "Health check — returns service status",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/receipt.html": {
+      "get": {
+        "description": "Returns a self-contained, print-friendly HTML page. Use the browser print dialog (Cmd/Ctrl+P) to save as PDF. Returns 404 if the order is not in FULFILLED status — no receipt is issued for orders that didn't actually deliver.",
+        "operationId": "OrdersController_getReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HTML receipt"
+          },
+          "404": {
+            "description": "Order not found or not fulfilled"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download a printable HTML receipt for a fulfilled order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "post": {
+        "description": "Creates the order in PENDING_PAYMENT. To complete payment: POST /payments/initialize for Paystack, OR POST /orders/:id/pay-with-wallet to settle from the caller's wallet (customer retry credit OR agent balance).",
+        "operationId": "OrdersController_createOrder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Account not verified"
+          },
+          "404": {
+            "description": "Bundle not found"
+          },
+          "409": {
+            "description": "Duplicate idempotency key"
+          },
+          "422": {
+            "description": "Invalid phone number"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new order (requires verified account)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/pay-with-wallet": {
+      "post": {
+        "description": "Customer: spends prior refund / retry credit. Agent: spends funded balance. Atomic — wallet debit + order PAID happen in one transaction; if balance is insufficient, the order stays in PENDING_PAYMENT and the caller can fall back to /payments/initialize. Idempotent on orderId.",
+        "operationId": "OrdersController_payOrderWithWallet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order paid from wallet + fulfillment triggered"
+          },
+          "400": {
+            "description": "Insufficient balance or wrong owner"
+          },
+          "404": {
+            "description": "Order not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pay a pending order from the caller's wallet",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/guest/checkout": {
+      "post": {
+        "description": "For unauthenticated users. Creates an order with userId=null and immediately initializes a Paystack transaction. Returns the Paystack authorization URL for the guest to complete payment. No wallet involvement.",
+        "operationId": "OrdersController_guestCheckout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGuestOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order created + Paystack URL ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestCheckoutResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "404": {
+            "description": "Bundle not found"
+          },
+          "409": {
+            "description": "Duplicate idempotency key"
+          },
+          "422": {
+            "description": "Invalid phone number"
+          }
+        },
+        "summary": "Guest checkout — create order + initialize Paystack in one call",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/history": {
+      "get": {
+        "operationId": "OrdersController_getHistory",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_payment",
+                "paid",
+                "fulfilling",
+                "fulfilled",
+                "fulfillment_failed",
+                "refunded",
+                "expired"
+              ]
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "description": "Filter by traffic mode. Defaults to `live`.",
+            "schema": {
+              "default": "live",
+              "type": "string",
+              "enum": [
+                "live",
+                "sandbox",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "Filter orders created after this ISO 8601 date",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "Filter orders created before this ISO 8601 date",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order history returned"
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current user order history (paginated)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "operationId": "OrdersController_getById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "Order not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a single user order by ID",
+        "tags": [
+          "orders"
+        ]
+      },
+      "patch": {
+        "operationId": "OrdersController_updateOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Order cannot be updated in current status"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a pending payment order (phone/email)",
+        "tags": [
+          "orders"
+        ]
+      },
+      "delete": {
+        "operationId": "OrdersController_deleteOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Order deleted"
+          },
+          "409": {
+            "description": "Order cannot be deleted in current status"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft delete a pending payment order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{referenceCode}/status": {
+      "get": {
+        "operationId": "OrdersController_getStatus",
+        "parameters": [
+          {
+            "name": "referenceCode",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "TXN-A1B2C3D4E5F6",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order status returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found"
+          }
+        },
+        "summary": "Get order status by reference code",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/bundles": {
+      "get": {
+        "description": "Public endpoint. Results cached in Redis for 5 minutes.",
+        "operationId": "CatalogController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "description": "Filter by network operator",
+            "schema": {
+              "example": "MTN",
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Filter by bundle type",
+            "schema": {
+              "example": "data",
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundle list returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BundleResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List available bundles",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/bundles/{id}": {
+      "get": {
+        "operationId": "CatalogController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundle returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bundle not found"
+          }
+        },
+        "summary": "Get a single bundle by ID",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/users/profile": {
+      "get": {
+        "operationId": "UsersController_getProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "User profile returned"
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current authenticated user profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "patch": {
+        "operationId": "UsersController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile updated"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the current user profile (name, phone)",
+        "tags": [
+          "users"
+        ]
+      },
+      "delete": {
+        "operationId": "UsersController_deleteProfile",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Profile deleted"
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft delete the current user profile",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/recipients": {
+      "get": {
+        "description": "Registered customers and agents can save phone numbers + optional labels + preferred network so the dashboard's recent-recipients picker can default the next order without re-typing.",
+        "operationId": "UsersController_listRecipients",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List my saved recipients (most-recently-used first)",
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "operationId": "UsersController_createRecipient",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSavedRecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recipient created"
+          },
+          "400": {
+            "description": "Invalid phone number"
+          },
+          "409": {
+            "description": "Recipient already saved (returns existing id)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a new recipient (phone + optional label + network)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/recipients/{id}": {
+      "patch": {
+        "operationId": "UsersController_updateRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSavedRecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "users"
+        ]
+      },
+      "delete": {
+        "operationId": "UsersController_deleteRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft-delete a saved recipient",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/wallet/balance": {
+      "get": {
+        "description": "Returns the caller's platform wallet balance. Super-admins do not have a platform wallet — they fund fulfillment via the upstream supplier account. Use GET /admin/supplier/balance to check the supplier wallet instead.",
+        "operationId": "WalletController_getBalance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Wallet balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletBalanceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Admins must use /admin/supplier/balance"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get current wallet balance",
+        "tags": [
+          "wallet"
+        ]
+      }
+    },
+    "/api/v1/wallet/ledger": {
+      "get": {
+        "description": "Returns every credit and debit posted to the wallet — deposits, refunds, purchases, commissions, adjustments. The ledger is append-only and is the authoritative source of balance history.",
+        "operationId": "WalletController_listLedger",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List wallet ledger entries (paginated, newest first)",
+        "tags": [
+          "wallet"
+        ]
+      }
+    },
+    "/api/v1/wallet/deposit": {
+      "post": {
+        "description": "Returns a Paystack checkout URL. On payment success the wallet balance is credited automatically via webhook. Customer accounts cannot deposit — their wallet exists for retry credits only.",
+        "operationId": "WalletController_initiateDeposit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Deposit initialized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositInitResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid amount"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Account not verified, or wallet not fundable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Initialize an agent wallet deposit via Paystack (agents only, verified account required)",
+        "tags": [
+          "wallet"
+        ]
+      }
+    },
+    "/api/v1/wallet/deposits/{reference}/status": {
+      "get": {
+        "operationId": "WalletController_getDepositStatus",
+        "parameters": [
+          {
+            "name": "reference",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deposit status returned"
+          },
+          "404": {
+            "description": "Deposit not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Look up a wallet deposit by Paystack reference (public)",
+        "tags": [
+          "wallet"
+        ]
+      }
+    },
+    "/api/v1/payments/initialize": {
+      "post": {
+        "operationId": "PaymentsController_initializePayment",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitializePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payment initialized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentInitResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Account not verified"
+          },
+          "404": {
+            "description": "Order not found"
+          },
+          "422": {
+            "description": "Order not in pending_payment status"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Initialize a Paystack payment for an order (requires verified account)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/webhooks/paystack": {
+      "post": {
+        "operationId": "PaymentsController_handlePaystackWebhook",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Webhook received"
+          }
+        },
+        "summary": "Paystack webhook receiver (internal — do not call manually)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/agents": {
+      "post": {
+        "operationId": "AgentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Promote a user to AGENT and create their agent profile",
+        "tags": [
+          "agents"
+        ]
+      },
+      "get": {
+        "operationId": "AgentsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List agents (paginated)",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}": {
+      "get": {
+        "operationId": "AgentsController_getById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get agent by id",
+        "tags": [
+          "agents"
+        ]
+      },
+      "patch": {
+        "operationId": "AgentsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAgentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/activate": {
+      "patch": {
+        "operationId": "AgentsController_activate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/suspend": {
+      "patch": {
+        "operationId": "AgentsController_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/api-keys": {
+      "post": {
+        "description": "The plaintext token is returned only once in this response. After this call it cannot be recovered; the agent must request a new key if lost.",
+        "operationId": "AgentsController_createApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Plaintext token and its prefix. Save the plaintext immediately."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue a new API key for an agent",
+        "tags": [
+          "agents"
+        ]
+      },
+      "get": {
+        "operationId": "AgentsController_listApiKeys",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List api keys for an agent (no plaintext)",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/api-keys/{keyId}": {
+      "delete": {
+        "operationId": "AgentsController_revokeApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/pricing": {
+      "get": {
+        "description": "Returns rows from agent_bundle_prices for the given agent. Missing rows mean the agent pays the global bundle.agent_amount.",
+        "operationId": "AgentsController_listAgentPricing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Overrides returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentPricingOverrideResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all per-bundle pricing overrides for an agent",
+        "tags": [
+          "agents"
+        ]
+      },
+      "post": {
+        "description": "Sets / replaces the override. Audit-logged. Order placement reads this table first; missing rows fall back to bundle.agent_amount.",
+        "operationId": "AgentsController_upsertAgentPricing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentPricingOverrideDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Override applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPricingOverrideResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upsert a per-agent pricing override for one bundle",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/pricing/{bundleId}": {
+      "delete": {
+        "operationId": "AgentsController_removeAgentPricing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bundleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a per-agent pricing override (revert to global agent price)",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{id}/price-per-gb": {
+      "patch": {
+        "description": "When set, every bundle without an explicit per-bundle override is priced as `pricePerGb × bundle.dataVolume` (in GB). Per-bundle overrides still win. Pass `pricePerGb: null` to clear and fall back to bundle.agent_amount.",
+        "operationId": "AgentsController_setAgentPricePerGb",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentPricePerGbDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set or clear the agent's linear per-GB rate",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/agent/me": {
+      "get": {
+        "operationId": "AgentApiController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "summary": "Get the agent profile associated with this API key",
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/agent/wallet/balance": {
+      "get": {
+        "operationId": "AgentApiController_walletBalance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "summary": "Get current agent wallet balance",
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/agent/wallet/ledger": {
+      "get": {
+        "operationId": "AgentApiController_walletLedger",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "summary": "Paginated wallet ledger",
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/agent/orders": {
+      "post": {
+        "description": "Atomically debits the agent wallet at the agent-tier price (or the standard price if no agent price is configured) and triggers fulfillment. Returns immediately with status=PAID; the actual provisioning result arrives via the purchase.success or purchase.failed webhook (if subscribed). The same idempotencyKey returns the existing order on retry — safe to replay on network errors.",
+        "operationId": "AgentApiController_placeOrder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentCreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order created (status=PAID, fulfillment triggered)"
+          },
+          "400": {
+            "description": "Insufficient balance or bundle inactive"
+          },
+          "401": {
+            "description": "Invalid or revoked API key"
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "summary": "Place a data-bundle order against the agent wallet",
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/agent/commissions": {
+      "get": {
+        "operationId": "AgentApiController_listCommissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "summary": "List commissions accrued to this agent (paginated, newest first)",
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/agent/webhooks": {
+      "post": {
+        "description": "Returns an HMAC signing secret in the response — used to verify authenticity of incoming webhooks via the X-Telecom-Signature header.",
+        "operationId": "AgentApiController_createWebhook",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookSubscriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Subscription created (plaintext secret returned)"
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "summary": "Subscribe a webhook URL to events",
+        "tags": [
+          "agent-api"
+        ]
+      },
+      "get": {
+        "operationId": "AgentApiController_listWebhooks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/agent/webhooks/{id}": {
+      "delete": {
+        "operationId": "AgentApiController_deleteWebhook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "x-api-key": []
+          }
+        ],
+        "tags": [
+          "agent-api"
+        ]
+      }
+    },
+    "/api/v1/me/agent/api-logs/stats": {
+      "get": {
+        "description": "Counts, success/failure rates, latency percentiles, top endpoints, and a per-day series for charting.",
+        "operationId": "AgentMeController_apiLogStats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "API usage stats for the last 7 days",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/api-logs": {
+      "get": {
+        "description": "Returns only metadata — never the request or response body. Filter by mode=live|sandbox|all (default: all).",
+        "operationId": "AgentMeController_listApiLogs",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Recent API request logs (paginated, newest first)",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/analytics": {
+      "get": {
+        "operationId": "AgentMeController_analytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "KPI snapshot + 30d revenue series for the authenticated agent",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/bundles": {
+      "get": {
+        "description": "Returns the same shape as GET /bundles, but `agentAmount` carries the agent's resolved per-bundle price. Resolution order: per-bundle override → agent.pricePerGb × bundle GB → bundle.agent_amount → bundle.amount. This is what the agent dashboard should call to render their Buy page.",
+        "operationId": "AgentMeController_listBundlesForAgent",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "description": "Filter by network operator",
+            "schema": {
+              "example": "MTN",
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Filter by bundle type",
+            "schema": {
+              "example": "data",
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List bundles with this agent's effective price applied",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent": {
+      "get": {
+        "operationId": "AgentMeController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the agent profile for the authenticated user",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/wallet/balance": {
+      "get": {
+        "operationId": "AgentMeController_walletBalance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get agent wallet balance",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/wallet/ledger": {
+      "get": {
+        "operationId": "AgentMeController_walletLedger",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Paginated agent wallet ledger (newest first)",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/orders": {
+      "post": {
+        "description": "Same semantics as POST /agent/orders, but authenticated via JWT instead of x-api-key. Atomic debit, idempotent on `idempotencyKey`.",
+        "operationId": "AgentMeController_placeOrder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentCreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order created (status=PAID)"
+          },
+          "400": {
+            "description": "Insufficient balance or bundle inactive"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Place a data-bundle order against the agent wallet",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/commissions": {
+      "get": {
+        "operationId": "AgentMeController_listCommissions",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List commissions accrued to this agent (paginated, newest first)",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/webhooks": {
+      "post": {
+        "operationId": "AgentMeController_createWebhook",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookSubscriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Subscribe a webhook URL to events",
+        "tags": [
+          "agent-me"
+        ]
+      },
+      "get": {
+        "operationId": "AgentMeController_listWebhooks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/webhooks/{id}": {
+      "delete": {
+        "operationId": "AgentMeController_deleteWebhook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/webhooks/{id}/simulate": {
+      "post": {
+        "description": "Enqueues a webhook delivery with `_simulated: true` set in the payload. The dispatcher cron POSTs it to your URL on the next tick. Use to integration-test signature verification, retry-handling, etc.",
+        "operationId": "AgentMeController_simulateWebhook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fire a synthetic event at this subscription",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/webhook-deliveries/{id}/replay": {
+      "post": {
+        "description": "Resets a failed/exhausted delivery back to PENDING with attempt_count=0 so the dispatcher cron picks it up on the next tick. Re-uses the original payload.",
+        "operationId": "AgentMeController_replayWebhook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replay a webhook delivery",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/webhook-deliveries": {
+      "get": {
+        "operationId": "AgentMeController_listWebhookDeliveries",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Recent webhook deliveries for this agent (paginated, newest first)",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/api-keys": {
+      "post": {
+        "description": "Agents can mint their own API keys for their backend integrations. The plaintext key is returned exactly once.",
+        "operationId": "AgentMeController_createApiKey",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue a new API key for this agent",
+        "tags": [
+          "agent-me"
+        ]
+      },
+      "get": {
+        "operationId": "AgentMeController_listApiKeys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List API keys for this agent (no plaintext)",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/sandbox/api-keys": {
+      "post": {
+        "description": "Sandbox keys (`ak_test_…`) skip Paystack + real supplier and never debit the agent wallet. Use them to integration-test API flows safely. Orders placed with a sandbox key are flagged `is_sandbox=true` and filtered out of analytics. Phone numbers ending 0000 deterministically fail to fulfill, all others fulfill successfully.",
+        "operationId": "AgentMeController_createSandboxApiKey",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Issue a sandbox API key",
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/me/agent/api-keys/{id}": {
+      "delete": {
+        "operationId": "AgentMeController_revokeApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "agent-me"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        },
+        "summary": "Register a new user account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/oauth/google/signup": {
+      "get": {
+        "operationId": "AuthController_googleSignupGet",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "OAuth signup successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Redirect to Google consent screen"
+          },
+          "400": {
+            "description": "OAuth callback error or invalid request"
+          }
+        },
+        "summary": "Google OAuth signup (GET): redirects to consent screen, then handles callback code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/oauth/google/signup/callback": {
+      "get": {
+        "operationId": "AuthController_googleSignupCallback",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "OAuth signup successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Google OAuth signup callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/oauth/google/signin": {
+      "get": {
+        "operationId": "AuthController_googleSigninGet",
+        "parameters": [
+          {
+            "name": "preferredOtpChannel",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OAuth signin successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Redirect to Google consent screen"
+          },
+          "400": {
+            "description": "OAuth callback error or invalid request"
+          }
+        },
+        "summary": "Google OAuth signin (GET): redirects to consent screen, then handles callback code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/oauth/google/signin/callback": {
+      "get": {
+        "operationId": "AuthController_googleSigninCallback",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OAuth signin successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Google OAuth signin callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        },
+        "summary": "Authenticate with email and password. May return 2FA challenge.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-mfa": {
+      "post": {
+        "operationId": "AuthController_verifyMfa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyMfaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "MFA verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid OTP"
+          },
+          "401": {
+            "description": "Session expired"
+          }
+        },
+        "summary": "Verify 2FA OTP and complete login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Logged out successfully"
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invalidate the current access token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Tokens refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired refresh token"
+          }
+        },
+        "summary": "Exchange a refresh token for a new access token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reset email sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "429": {
+            "description": "Too many reset requests"
+          }
+        },
+        "summary": "Request password reset email",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "get": {
+        "operationId": "AuthController_validateResetPasswordToken",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reset token is valid"
+          },
+          "400": {
+            "description": "Invalid or expired token"
+          }
+        },
+        "summary": "Validate password reset token from email link",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password reset successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetPasswordCompleteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired token"
+          }
+        },
+        "summary": "Complete password reset with token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/resend-otp": {
+      "post": {
+        "operationId": "AuthController_resendOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP resent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendOtpResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid session or rate limit"
+          },
+          "401": {
+            "description": "Session expired"
+          }
+        },
+        "summary": "Request new OTP during MFA",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/verification/send-otp": {
+      "post": {
+        "operationId": "AuthController_sendVerificationOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendVerificationOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send account verification OTP to email or phone",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/verification/verify-otp": {
+      "post": {
+        "operationId": "AuthController_verifyAccountOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyAccountOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify account email/phone OTP",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/reconcile": {
+      "post": {
+        "description": "Use when our retry loop gave up but the supplier was still processing — pulls the current supplier state by provider_reference and updates the order accordingly. Safe to call on any order with a fulfillment record.",
+        "operationId": "AdminController_reconcileOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Re-query the supplier for a stuck order and route to success/failure",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/ops/summary": {
+      "get": {
+        "description": "Cheap (3 grouped counts) — suitable for a dashboard tile.",
+        "operationId": "AdminController_opsSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Quick counts across refunds, commissions, and webhook deliveries",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/refunds": {
+      "get": {
+        "operationId": "AdminController_listRefunds",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdAfter",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBefore",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List refunds (paginated, filterable by status + date range)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/commissions": {
+      "get": {
+        "operationId": "AdminController_listCommissions",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agentId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdAfter",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBefore",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List agent commissions (paginated, filterable)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/webhook-deliveries": {
+      "get": {
+        "description": "Useful for triaging stuck webhooks. status=exhausted means the delivery gave up after the full backoff ladder; status=failed is still in retry.",
+        "operationId": "AdminController_listWebhookDeliveries",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agentId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventType",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdAfter",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBefore",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List outbound webhook deliveries (paginated, filterable by status/event/agent)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/supplier/profile": {
+      "get": {
+        "description": "Calls the supplier \"profile\" endpoint with our configured credentials and returns the account name, role, and status. Use this as a health check after rotating credentials or as a pre-deployment smoke test. A `healthy=false` response means our credentials are invalid or the supplier is unreachable.",
+        "operationId": "AdminController_getSupplierProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify supplier credentials and report the linked account",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/supplier/balance": {
+      "get": {
+        "description": "Reads from the registered primary supplier (currently JestDataPlug). Useful for monitoring how much credit we have left with the supplier; when this runs low, place_order calls start failing with insufficient balance.",
+        "operationId": "AdminController_getSupplierBalance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the upstream supplier wallet balance",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/supplier/sync-bundles": {
+      "post": {
+        "description": "New supplier bundles are INSERTED with default markup pricing (retail = cost × 1.15, agent = cost × 1.05) — super-admin should review and adjust prices afterwards via PATCH /admin/bundles/:id. Existing bundles get their is_active flag refreshed; prices are never overwritten.",
+        "operationId": "AdminController_syncSupplierBundles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pull the supplier bundle catalogue and reconcile against our bundles",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/dashboard": {
+      "get": {
+        "operationId": "AdminController_getDashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Dashboard stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardStatsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin only"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get dashboard statistics",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/orders": {
+      "get": {
+        "operationId": "AdminController_getOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_payment",
+                "paid",
+                "fulfilling",
+                "fulfilled",
+                "fulfillment_failed",
+                "refunded",
+                "expired"
+              ]
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "phone",
+            "required": false,
+            "in": "query",
+            "description": "Search by phone number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "required": false,
+            "in": "query",
+            "description": "Search by reference code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sandbox",
+            "required": false,
+            "in": "query",
+            "description": "true → only sandbox orders. false (default) → only live orders. Omit to default-exclude sandbox traffic from the list view.",
+            "schema": {
+              "example": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "agentId",
+            "required": false,
+            "in": "query",
+            "description": "Restrict to a single agent (drives the agent detail page).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated orders list"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search and filter all orders",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}": {
+      "get": {
+        "operationId": "AdminController_getOrderDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a single order with fulfillment, payment, refunds, and audit trail",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/bundles": {
+      "post": {
+        "operationId": "AdminController_createBundle",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBundleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Bundle created"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new bundle in the catalog",
+        "tags": [
+          "admin"
+        ]
+      },
+      "get": {
+        "operationId": "AdminController_getBundles",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "bundleType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Filter active/inactive bundles",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search by name or provider code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeDeleted",
+            "required": false,
+            "in": "query",
+            "description": "Include soft-deleted records",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundles list"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List bundles with filtering, sorting, and pagination",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/bundles/{id}": {
+      "get": {
+        "operationId": "AdminController_getBundleById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundle details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a single bundle by ID (includes soft-deleted records)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_updateBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBundleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bundle updated"
+          },
+          "404": {
+            "description": "Bundle not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a bundle (price, status, details)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminController_deleteBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bundle soft deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft delete a bundle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/bundles/{id}/restore": {
+      "patch": {
+        "operationId": "AdminController_restoreBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bundle restored"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore a previously soft-deleted bundle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "AdminController_getUsers",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "Filter by email address",
+            "schema": {
+              "example": "kwame.mensah@example.com",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Filter by user status",
+            "schema": {
+              "example": "active",
+              "type": "string",
+              "enum": [
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Filter by user role",
+            "schema": {
+              "example": "customer",
+              "type": "string",
+              "enum": [
+                "guest",
+                "customer",
+                "agent",
+                "super_admin"
+              ]
+            }
+          },
+          {
+            "name": "createdAfter",
+            "required": false,
+            "in": "query",
+            "description": "Show users created after this date (ISO 8601)",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBefore",
+            "required": false,
+            "in": "query",
+            "description": "Show users created before this date (ISO 8601)",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users list"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all registered users (paginated)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "operationId": "AdminController_getUserDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get detailed information for a single user",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_updateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update user details (name, phone, email)",
+        "tags": [
+          "admin"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminController_deleteUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "User deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Soft delete a user account",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/status": {
+      "patch": {
+        "operationId": "AdminController_updateUserStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User status updated"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enable or disable a user account",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/role": {
+      "patch": {
+        "operationId": "AdminController_updateUserRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User role updated"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change user role (admin/user)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/orders": {
+      "get": {
+        "operationId": "AdminController_getUserOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User orders list"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get order history for a specific user",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/daily": {
+      "get": {
+        "operationId": "AdminController_getDailyAnalytics",
+        "parameters": [
+          {
+            "name": "startDate",
+            "required": false,
+            "in": "query",
+            "description": "Start date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "required": false,
+            "in": "query",
+            "description": "End date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "description": "Filter by network",
+            "schema": {
+              "example": "MTN",
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "bundle",
+            "required": false,
+            "in": "query",
+            "description": "Filter by bundle type",
+            "schema": {
+              "example": "data",
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get daily statistics (today)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/weekly": {
+      "get": {
+        "operationId": "AdminController_getWeeklyAnalytics",
+        "parameters": [
+          {
+            "name": "startDate",
+            "required": false,
+            "in": "query",
+            "description": "Start date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "required": false,
+            "in": "query",
+            "description": "End date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "description": "Filter by network",
+            "schema": {
+              "example": "MTN",
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "bundle",
+            "required": false,
+            "in": "query",
+            "description": "Filter by bundle type",
+            "schema": {
+              "example": "data",
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Weekly analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get 7-day rolling statistics",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/monthly": {
+      "get": {
+        "operationId": "AdminController_getMonthlyAnalytics",
+        "parameters": [
+          {
+            "name": "startDate",
+            "required": false,
+            "in": "query",
+            "description": "Start date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "required": false,
+            "in": "query",
+            "description": "End date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "description": "Filter by network",
+            "schema": {
+              "example": "MTN",
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "bundle",
+            "required": false,
+            "in": "query",
+            "description": "Filter by bundle type",
+            "schema": {
+              "example": "data",
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monthly analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get month-to-date statistics",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/cumulative": {
+      "get": {
+        "operationId": "AdminController_getCumulativeAnalytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Cumulative analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get all-time statistics",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/revenue": {
+      "get": {
+        "operationId": "AdminController_getRevenueAnalytics",
+        "parameters": [
+          {
+            "name": "startDate",
+            "required": false,
+            "in": "query",
+            "description": "Start date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "required": false,
+            "in": "query",
+            "description": "End date (ISO 8601 format)",
+            "schema": {
+              "example": "2024-12-31T23:59:59Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "required": false,
+            "in": "query",
+            "description": "Filter by network",
+            "schema": {
+              "example": "MTN",
+              "type": "string",
+              "enum": [
+                "MTN",
+                "TELECEL",
+                "AIRTELTIGO"
+              ]
+            }
+          },
+          {
+            "name": "bundle",
+            "required": false,
+            "in": "query",
+            "description": "Filter by bundle type",
+            "schema": {
+              "example": "data",
+              "type": "string",
+              "enum": [
+                "data"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revenue analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get revenue breakdown by network and bundle",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/by-channel": {
+      "get": {
+        "description": "Plus active 24h counts. Drives the channel-mix KPIs on the admin dashboard.",
+        "operationId": "AdminController_getOrdersByChannel",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Order counts + revenue split by channel (guest/customer/agent)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/timeseries": {
+      "get": {
+        "description": "Zero-filled per UTC day. `days` defaults to 30 and is clamped to [1, 90].",
+        "operationId": "AdminController_getTimeseries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daily order + revenue + data-volume series for the last N days",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/top-agents": {
+      "get": {
+        "description": "`days=0` for all-time. `limit` clamped to [1, 50].",
+        "operationId": "AdminController_getTopAgents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Top agents by revenue over the window",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/analytics/performance": {
+      "get": {
+        "operationId": "AdminController_getPerformanceAnalytics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Performance analytics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceAnalyticsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get payment and fulfillment performance KPIs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-logs": {
+      "get": {
+        "operationId": "AdminController_getAuditLogs",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-indexed)",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page (1-100)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc or desc)",
+            "schema": {
+              "example": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "entityType",
+            "required": false,
+            "in": "query",
+            "description": "Filter by entity type (e.g., Order, Payment, User, Bundle)",
+            "schema": {
+              "example": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "required": false,
+            "in": "query",
+            "description": "Filter by entity ID (UUID)",
+            "schema": {
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "description": "Filter by action (e.g., ORDER_CREATED, PAYMENT_VERIFIED)",
+            "schema": {
+              "example": "ORDER_CREATED",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "description": "Filter by actor ID (user who performed action)",
+            "schema": {
+              "example": "550e8400-e29b-41d4-a716-446655440000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "required": false,
+            "in": "query",
+            "description": "Show logs created after this date (ISO 8601)",
+            "schema": {
+              "example": "2024-01-01T00:00:00Z",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "required": false,
+            "in": "query",
+            "description": "Show logs created before this date (ISO 8601)",
+            "schema": {
+              "example": "2024-01-31T23:59:59Z",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated audit logs"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List audit logs (paginated)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "operationId": "AdminController_getSystemSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Settings returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SystemSettingDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all system settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings/{key}": {
+      "get": {
+        "operationId": "AdminController_getSystemSetting",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Setting returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemSettingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Setting not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a single system setting by key",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminController_upsertSystemSetting",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSystemSettingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Setting saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemSettingDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create or update a system setting",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/pricing": {
+      "get": {
+        "description": "Returns retail + agent unit prices for every supported network. Customer/agent bundle prices are computed as `unit × volume_gb` at supplier sync time — there is no per-bundle override here. For per-agent overrides see /agents/:id/pricing.",
+        "operationId": "AdminController_getPricing",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read the full per-GB pricing matrix",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Writes all six unit prices in one transaction, then triggers an immediate supplier sync so the new linear prices propagate to every bundle row. Use this from the admin Settings UI as the single save action.",
+        "operationId": "AdminController_updatePricing",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricingMatrixDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the full per-GB pricing matrix and re-sync bundles",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/wallets/by-user/{userId}": {
+      "get": {
+        "description": "Convenience for the admin UI which usually holds a userId rather than a walletId. Returns the wallet or 404.",
+        "operationId": "AdminController_findWalletForUser",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Look up a user/agent wallet by userId",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/wallets/{walletId}/ledger": {
+      "get": {
+        "description": "Used by the admin adjustment UI to pick the entry to reverse. The ledger is the immutable source of truth for wallet history.",
+        "operationId": "AdminController_listWalletLedger",
+        "parameters": [
+          {
+            "name": "walletId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a wallet ledger (paginated, newest first) for super-admin review",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/paystack/simulator/status": {
+      "get": {
+        "description": "Returns { enabled: true } when PAYSTACK_SIMULATOR_ENABLED=true on the server. UI uses this to show or hide the simulator panel.",
+        "operationId": "AdminController_paystackSimulatorStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check whether the Paystack webhook simulator is enabled",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/paystack/simulate-webhook": {
+      "post": {
+        "description": "Super-admin only. Disabled unless PAYSTACK_SIMULATOR_ENABLED=true. Dispatches to the SAME handlers the real webhook uses — including the Paystack /transaction/verify double-check — and is fully idempotent. Only the HMAC signature step is skipped. Use it for QA of the funding pipeline or for triaging a stuck webhook.",
+        "operationId": "AdminController_simulatePaystackWebhook",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulatePaystackWebhookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Handler ran without throwing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulatePaystackWebhookResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Simulator disabled or not super-admin"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replay a Paystack charge.success through the real webhook handler",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/wallets/{walletId}/adjust": {
+      "post": {
+        "description": "Super-admin only. Writes an immutable ledger entry plus an audit log. Idempotent — re-posting the same idempotency key is a no-op. DEBIT cannot drive the wallet negative. REVERSE compensates a specific historical ledger entry.",
+        "operationId": "AdminController_adjustWallet",
+        "parameters": [
+          {
+            "name": "walletId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletAdjustmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Adjustment applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletAdjustmentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or overdraft attempt"
+          },
+          "403": {
+            "description": "Not a super-admin"
+          },
+          "404": {
+            "description": "Wallet or original entry not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Apply a manual wallet adjustment (CREDIT / DEBIT / REVERSE)",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/treasury": {
+      "get": {
+        "description": "Live aggregation across orders, refunds, agent payouts and the Paystack merchant balance. `netProfit` is the platform-side number (grossMargin minus refunds). `payoutsPaid` is agent funds we forwarded and is reported separately so the admin can see liabilities settled and what is still queued to settle.",
+        "operationId": "TreasuryController_snapshot",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Platform P&L snapshot",
+        "tags": [
+          "admin-treasury"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Telecom Fintech API",
+    "description": "API for the Ghanaian data-bundle reseller platform. Supports guest checkout, registered customers, and agent resellers (API-key authenticated). Networks: MTN and Telecel.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Service health check"
+    },
+    {
+      "name": "auth",
+      "description": "Authentication — register, login, logout, refresh, MFA"
+    },
+    {
+      "name": "users",
+      "description": "User profile management"
+    },
+    {
+      "name": "catalog",
+      "description": "Bundle catalog — public read access"
+    },
+    {
+      "name": "orders",
+      "description": "Order creation and status tracking"
+    },
+    {
+      "name": "payments",
+      "description": "Paystack payment initialization and webhook"
+    },
+    {
+      "name": "wallet",
+      "description": "Wallet balance, ledger, and agent funding"
+    },
+    {
+      "name": "agents",
+      "description": "Super-admin agent management"
+    },
+    {
+      "name": "agent-api",
+      "description": "Agent-facing REST API (x-api-key authenticated)"
+    },
+    {
+      "name": "admin",
+      "description": "Super-admin endpoints"
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      },
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "access_token"
+      },
+      "x-api-key": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    },
+    "schemas": {
+      "CreateOrderDto": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "description": "Bundle UUID to purchase",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Ghanaian phone number to top up (0XXXXXXXXX or +233XXXXXXXXX)",
+            "example": "0241234567"
+          },
+          "email": {
+            "type": "string",
+            "description": "Customer email for receipt (optional for authenticated users, required for guests)",
+            "example": "kwame@example.com"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Client-generated UUID v4 for idempotency. Resubmitting the same key returns the original order.",
+            "example": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "paystack",
+              "wallet"
+            ],
+            "description": "How to settle this order. Defaults to paystack. wallet is only valid for authenticated users whose wallet has sufficient balance — customers can spend prior refund / retry credits; agents spend their funded balance.",
+            "default": "paystack"
+          },
+          "saveRecipient": {
+            "type": "boolean",
+            "description": "When true, save the order phone as a recipient for this user (no-op for guests, or if already saved).",
+            "default": false
+          },
+          "recipientLabel": {
+            "type": "string",
+            "description": "Optional label to attach when saveRecipient is true (e.g. \"Mum\").",
+            "maxLength": 50
+          }
+        },
+        "required": [
+          "bundleId",
+          "phoneNumber",
+          "idempotencyKey"
+        ]
+      },
+      "OrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "referenceCode": {
+            "type": "string",
+            "example": "TXN-A1B2C3D4E5F6"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_payment",
+              "paid",
+              "fulfilling",
+              "fulfilled",
+              "fulfillment_failed",
+              "refunded",
+              "expired"
+            ],
+            "example": "pending_payment"
+          },
+          "amount": {
+            "type": "string",
+            "example": "5.00",
+            "description": "Amount in GHS"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "TELECEL",
+              "AIRTELTIGO"
+            ],
+            "example": "MTN"
+          },
+          "bundleType": {
+            "type": "string",
+            "enum": [
+              "data"
+            ],
+            "example": "data"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "0241234567"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2024-01-15T10:30:00.000Z"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2024-01-15T10:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "referenceCode",
+          "status",
+          "amount",
+          "network",
+          "bundleType",
+          "phoneNumber",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateGuestOrderDto": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "description": "Bundle UUID to purchase",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Ghanaian phone number to top up (0XXXXXXXXX or +233XXXXXXXXX)",
+            "example": "0241234567"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email to receive the Paystack receipt — REQUIRED for guests.",
+            "example": "kwame@example.com"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Client-generated UUID v4 for idempotency.",
+            "example": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+          }
+        },
+        "required": [
+          "bundleId",
+          "phoneNumber",
+          "email",
+          "idempotencyKey"
+        ]
+      },
+      "GuestCheckoutResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "referenceCode": {
+            "type": "string"
+          },
+          "authorizationUrl": {
+            "type": "string",
+            "description": "Paystack hosted checkout URL. Redirect the guest here to complete payment."
+          },
+          "paystackReference": {
+            "type": "string",
+            "description": "Paystack-side reference for the payment."
+          }
+        },
+        "required": [
+          "orderId",
+          "referenceCode",
+          "authorizationUrl",
+          "paystackReference"
+        ]
+      },
+      "UpdateOrderDto": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "example": "+233201234567"
+          },
+          "email": {
+            "type": "string",
+            "example": "customer@example.com"
+          }
+        }
+      },
+      "BundleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "name": {
+            "type": "string",
+            "example": "MTN 1GB Data Bundle"
+          },
+          "description": {
+            "type": "object",
+            "example": "Get 1GB valid for 30 days"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "TELECEL",
+              "AIRTELTIGO"
+            ],
+            "example": "MTN"
+          },
+          "bundleType": {
+            "type": "string",
+            "enum": [
+              "data"
+            ],
+            "example": "data"
+          },
+          "amount": {
+            "type": "string",
+            "example": "5.00",
+            "description": "Retail amount in GHS"
+          },
+          "agentAmount": {
+            "type": "object",
+            "example": "4.50",
+            "nullable": true,
+            "description": "Agent-tier price in GHS. Null when no agent discount is configured. For the authenticated-agent listing (GET /me/agent/bundles) this reflects the agent's effective price after per-agent overrides."
+          },
+          "dataVolume": {
+            "type": "object",
+            "example": "1GB"
+          },
+          "validityDays": {
+            "type": "object",
+            "example": 30,
+            "description": "Validity in days"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "network",
+          "bundleType",
+          "amount"
+        ]
+      },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Full name",
+            "example": "Kwame Mensah"
+          },
+          "phone_number": {
+            "type": "string",
+            "description": "Ghanaian phone number",
+            "example": "0241234567"
+          }
+        }
+      },
+      "CreateSavedRecipientDto": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "example": "0501234567",
+            "description": "Ghanaian phone number (local or +233). Normalised on save."
+          },
+          "label": {
+            "type": "string",
+            "example": "Mum",
+            "description": "Optional friendly label."
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "TELECEL",
+              "AIRTELTIGO"
+            ],
+            "description": "Preferred network. Auto-defaults to the recipient's first successful order if omitted."
+          }
+        },
+        "required": [
+          "phoneNumber"
+        ]
+      },
+      "UpdateSavedRecipientDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "object",
+            "example": "Brother"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "TELECEL",
+              "AIRTELTIGO"
+            ]
+          }
+        }
+      },
+      "WalletBalanceDto": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "number",
+            "example": 150,
+            "description": "Current wallet balance in GHS"
+          },
+          "currency": {
+            "type": "string",
+            "example": "GHS"
+          }
+        },
+        "required": [
+          "balance",
+          "currency"
+        ]
+      },
+      "InitiateDepositDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Amount to deposit in GHS (min 1, max 10,000)",
+            "example": 50,
+            "minimum": 1,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "DepositInitResponseDto": {
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "example": "https://checkout.paystack.com/abc123"
+          },
+          "reference": {
+            "type": "string",
+            "example": "WLT-a1b2c3d4_1700000000000"
+          },
+          "amount": {
+            "type": "number",
+            "example": 50
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "reference",
+          "amount"
+        ]
+      },
+      "InitializePaymentDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "The order UUID to initialize payment for",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      },
+      "PaymentInitResponseDto": {
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "example": "https://checkout.paystack.com/xxxxx"
+          },
+          "reference": {
+            "type": "string",
+            "example": "TXN-A1B2C3D4E5F6"
+          },
+          "orderId": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "reference",
+          "orderId"
+        ]
+      },
+      "CreateAgentDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "UUID of the existing user account to convert into an agent",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "businessName": {
+            "type": "string",
+            "example": "Mensah Telecom Resellers",
+            "maxLength": 150
+          },
+          "businessPhone": {
+            "type": "string",
+            "example": "+233241234567"
+          },
+          "address": {
+            "type": "string",
+            "example": "Accra, Ghana"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "bronze",
+              "silver",
+              "gold"
+            ],
+            "example": "bronze"
+          },
+          "commissionRate": {
+            "type": "number",
+            "description": "Commission rate as decimal between 0 and 1 (e.g. 0.05 = 5%)",
+            "example": 0.05
+          },
+          "metadata": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "userId",
+          "businessName"
+        ]
+      },
+      "UpdateAgentDto": {
+        "type": "object",
+        "properties": {
+          "businessName": {
+            "type": "string",
+            "example": "Mensah Telecom Resellers"
+          },
+          "businessPhone": {
+            "type": "object",
+            "example": "+233241234567"
+          },
+          "address": {
+            "type": "object"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "bronze",
+              "silver",
+              "gold"
+            ]
+          },
+          "commissionRate": {
+            "type": "number",
+            "example": 0.05
+          }
+        }
+      },
+      "CreateApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Production server",
+            "description": "Human-readable label"
+          },
+          "scopes": {
+            "description": "Scope strings limiting what this key may call",
+            "example": [
+              "orders:write",
+              "wallet:read"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "ISO timestamp; key auto-revokes after this time"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "AgentPricingOverrideResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "bundleId": {
+            "type": "string"
+          },
+          "agentAmount": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agentId",
+          "bundleId",
+          "agentAmount",
+          "notes",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AgentPricingOverrideDto": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "description": "Bundle to set a per-agent price for",
+            "format": "uuid"
+          },
+          "agentAmount": {
+            "type": "number",
+            "description": "Per-agent GHS price for this bundle. Replaces any prior override.",
+            "example": 4.2
+          },
+          "notes": {
+            "type": "string",
+            "description": "Free-text note (e.g. \"10% discount for VIP partnership\")"
+          }
+        },
+        "required": [
+          "bundleId",
+          "agentAmount"
+        ]
+      },
+      "SetAgentPricePerGbDto": {
+        "type": "object",
+        "properties": {
+          "pricePerGb": {
+            "type": "object",
+            "description": "GHS price per GB. Multiplied by each bundle's GB volume to yield the agent's price. Pass `null` to clear the linear rate.",
+            "example": 8,
+            "nullable": true
+          }
+        }
+      },
+      "AgentCreateOrderDto": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "description": "Bundle ID from GET /bundles"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "+233241234567",
+            "description": "End customer phone number (E.164 +233… or local 0…)"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "example": "b71b5b4a-2a8a-4b56-91a4-2e3f9a0a0c4f",
+            "description": "Idempotency key (UUID v4). Replays with the same key return the same order."
+          },
+          "email": {
+            "type": "string",
+            "example": "customer@example.com",
+            "description": "Optional end-customer email for receipts"
+          }
+        },
+        "required": [
+          "bundleId",
+          "phoneNumber",
+          "idempotencyKey"
+        ]
+      },
+      "CreateWebhookSubscriptionDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://reseller.example.com/webhooks/telecom"
+          },
+          "events": {
+            "description": "Events to subscribe to (preferred field name)",
+            "example": [
+              "purchase.success",
+              "purchase.failed",
+              "wallet.updated"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eventTypes": {
+            "deprecated": true,
+            "description": "Legacy alias for `events`. Prefer `events` in new clients.",
+            "example": [
+              "purchase.success"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "User email address",
+            "example": "kwame.mensah@example.com"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password — minimum 8 characters, must contain at least one uppercase letter, one lowercase letter, and one number",
+            "example": "SecurePass1"
+          },
+          "name": {
+            "type": "string",
+            "description": "Full name",
+            "example": "Kwame Mensah"
+          },
+          "phone_number": {
+            "type": "string",
+            "description": "Ghanaian phone number (0XX XXXX XXX or +233XX XXXX XXX)",
+            "example": "0241234567"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "name"
+        ]
+      },
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "email": {
+            "type": "string",
+            "example": "kwame.mensah@example.com"
+          },
+          "name": {
+            "type": "string",
+            "example": "Kwame Mensah"
+          },
+          "role": {
+            "type": "string",
+            "example": "user"
+          },
+          "status": {
+            "type": "string",
+            "example": "active",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "email_verified": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether email has been verified"
+          },
+          "phone_verified": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether phone number has been verified"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "status",
+          "email_verified",
+          "phone_verified"
+        ]
+      },
+      "AuthResponseDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AuthUserDto"
+          },
+          "access_token": {
+            "type": "string",
+            "example": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "refresh_token": {
+            "type": "string",
+            "example": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9..."
+          }
+        },
+        "required": [
+          "user",
+          "access_token",
+          "refresh_token"
+        ]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "kwame.mensah@example.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "SecurePass1"
+          },
+          "preferredOtpChannel": {
+            "type": "string",
+            "description": "Preferred OTP channel if MFA is required",
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "example": "email"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "VerifyMfaDto": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "description": "Temporary session ID from initial login"
+          },
+          "mfaSessionId": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "description": "Backward-compatible alias for sessionId (accepted for existing clients)"
+          },
+          "otp": {
+            "type": "string",
+            "example": "123456",
+            "description": "6-digit OTP code"
+          },
+          "channel": {
+            "type": "string",
+            "description": "OTP channel used for this verification attempt",
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "example": "sms"
+          }
+        },
+        "required": [
+          "sessionId",
+          "otp"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address to send password reset link to",
+            "example": "kwame.mensah@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PasswordResetResponseDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Password reset email has been sent. Valid for 1 hour."
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 3600,
+            "description": "Reset token expiration time in seconds"
+          }
+        },
+        "required": [
+          "message",
+          "expiresIn"
+        ]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Password reset token (64-character hex string)",
+            "example": "3a7f9e2c5b1d8a6f4e9c2b7d1a5f8e3c9b7d2f5a8e1c6b3d9f2e7a4c8b1f5"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "New password — minimum 8 characters, must contain at least one uppercase letter, one lowercase letter, and one number",
+            "example": "NewSecurePass1"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "ResetPasswordCompleteDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Your password has been successfully reset. You can now log in with your new password."
+          },
+          "nextStep": {
+            "type": "string",
+            "example": "Password reset completed. Please log in with your new credentials."
+          }
+        },
+        "required": [
+          "message",
+          "nextStep"
+        ]
+      },
+      "ResendOtpDto": {
+        "type": "object",
+        "properties": {
+          "mfaSessionId": {
+            "type": "string",
+            "description": "MFA session ID from initial login challenge",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Preferred channel to resend OTP to",
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "example": "email"
+          }
+        },
+        "required": [
+          "mfaSessionId",
+          "channel"
+        ]
+      },
+      "ResendOtpResponseDto": {
+        "type": "object",
+        "properties": {
+          "channelTargetMasked": {
+            "type": "string",
+            "example": "da***@example.com",
+            "description": "Masked channel target where OTP was sent"
+          },
+          "channel": {
+            "type": "string",
+            "example": "email",
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "description": "Channel used for OTP resend"
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 300,
+            "description": "OTP expiration time in seconds"
+          },
+          "message": {
+            "type": "string",
+            "example": "New OTP has been sent to your selected channel."
+          },
+          "attemptsRemaining": {
+            "type": "number",
+            "example": 2,
+            "description": "Number of resend attempts remaining"
+          }
+        },
+        "required": [
+          "channelTargetMasked",
+          "channel",
+          "expiresIn",
+          "message",
+          "attemptsRemaining"
+        ]
+      },
+      "SendVerificationOtpDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Channel to send verification OTP to",
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "example": "email"
+          }
+        },
+        "required": [
+          "channel"
+        ]
+      },
+      "VerifyAccountOtpDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "Channel used for verification",
+            "enum": [
+              "sms",
+              "email"
+            ],
+            "example": "email"
+          },
+          "otp": {
+            "type": "string",
+            "example": "123456",
+            "description": "6-digit OTP code"
+          }
+        },
+        "required": [
+          "channel",
+          "otp"
+        ]
+      },
+      "DashboardStatsDto": {
+        "type": "object",
+        "properties": {
+          "totalOrders": {
+            "type": "number",
+            "example": 1500
+          },
+          "fulfilledOrders": {
+            "type": "number",
+            "example": 1200
+          },
+          "failedOrders": {
+            "type": "number",
+            "example": 50
+          },
+          "pendingOrders": {
+            "type": "number",
+            "example": 30
+          },
+          "totalRevenue": {
+            "type": "string",
+            "example": "7500.00",
+            "description": "Total revenue in GHS"
+          },
+          "todayRevenue": {
+            "type": "string",
+            "example": "750.00",
+            "description": "Today's revenue in GHS"
+          },
+          "todayOrders": {
+            "type": "number",
+            "example": 45
+          },
+          "fulfillmentSuccessRate": {
+            "type": "number",
+            "example": 98.5,
+            "description": "Fulfillment success rate (%)"
+          }
+        },
+        "required": [
+          "totalOrders",
+          "fulfilledOrders",
+          "failedOrders",
+          "pendingOrders",
+          "totalRevenue",
+          "todayRevenue",
+          "todayOrders",
+          "fulfillmentSuccessRate"
+        ]
+      },
+      "CreateBundleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "MTN 1GB Monthly Bundle"
+          },
+          "description": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "TELECEL",
+              "AIRTELTIGO"
+            ],
+            "example": "MTN"
+          },
+          "bundleType": {
+            "type": "string",
+            "enum": [
+              "data"
+            ],
+            "example": "data"
+          },
+          "amount": {
+            "type": "number",
+            "example": 5,
+            "description": "Standard retail price in GHS (charged to customers and guests)"
+          },
+          "agentAmount": {
+            "type": "number",
+            "example": 4.7,
+            "description": "Optional agent-tier price in GHS. When set, this is the price charged to agents through the agent API; the difference is the platform margin. Omit to charge agents the same `amount` as customers."
+          },
+          "providerCode": {
+            "type": "string",
+            "example": "MTN_DATA_1GB_30D",
+            "description": "Provider bundle code used when calling the telecom provider API"
+          },
+          "dataVolume": {
+            "type": "string",
+            "example": "1024MB",
+            "description": "Data volume. Accepts MB directly or GB (auto-converted, e.g. 1GB -> 1024MB)"
+          },
+          "validityDays": {
+            "type": "object",
+            "example": "non-expiry",
+            "description": "Validity in days. Use non-expiry (or omit) for bundles without expiry."
+          },
+          "sortOrder": {
+            "type": "number",
+            "default": 0
+          }
+        },
+        "required": [
+          "name",
+          "network",
+          "bundleType",
+          "amount",
+          "providerCode"
+        ]
+      },
+      "UpdateBundleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Standard retail price in GHS (charged to customers and guests)"
+          },
+          "agentAmount": {
+            "type": "object",
+            "description": "Agent-tier price in GHS. Set to a number to charge agents this price; set to null to remove agent pricing (agents will pay the standard `amount`)."
+          },
+          "providerCode": {
+            "type": "string",
+            "description": "Provider bundle code used when calling the telecom provider API"
+          },
+          "dataVolume": {
+            "type": "string",
+            "example": "1024MB",
+            "description": "Data volume. Accepts MB directly or GB (auto-converted, e.g. 1GB -> 1024MB)"
+          },
+          "validityDays": {
+            "type": "object",
+            "example": "non-expiry",
+            "description": "Validity in days. Use non-expiry (or omit) for bundles without expiry."
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        }
+      },
+      "AdminUserDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "description": "User ID (UUID)"
+          },
+          "email": {
+            "type": "string",
+            "example": "kwame.mensah@example.com",
+            "description": "Email address"
+          },
+          "name": {
+            "type": "string",
+            "example": "Kwame Mensah",
+            "description": "Full name"
+          },
+          "phoneNumber": {
+            "type": "object",
+            "example": "+234***2189",
+            "description": "Masked phone number"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "customer",
+              "agent",
+              "super_admin"
+            ],
+            "example": "customer",
+            "description": "User role"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether user account is active"
+          },
+          "mfaEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Whether 2FA is enabled for this user"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z",
+            "description": "Account creation date"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2024-01-20T15:45:00Z",
+            "description": "Last account update date"
+          },
+          "totalOrders": {
+            "type": "number",
+            "example": 125,
+            "description": "Total number of orders placed by user"
+          },
+          "totalSpent": {
+            "type": "object",
+            "example": "5245.75",
+            "description": "Total amount spent (GHS)"
+          },
+          "successfulOrders": {
+            "type": "number",
+            "example": 120,
+            "description": "Number of successful orders"
+          },
+          "failedOrders": {
+            "type": "number",
+            "example": 5,
+            "description": "Number of failed orders"
+          },
+          "lastOrderDate": {
+            "type": "object",
+            "example": "2024-01-20T14:30:00Z",
+            "description": "Last order placed date"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "phoneNumber",
+          "role",
+          "isActive",
+          "mfaEnabled",
+          "createdAt",
+          "updatedAt",
+          "totalOrders",
+          "totalSpent",
+          "successfulOrders",
+          "failedOrders",
+          "lastOrderDate"
+        ]
+      },
+      "UpdateUserStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "New user status (active or disabled)",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "example": "disabled"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "UpdateUserRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "New user role",
+            "enum": [
+              "guest",
+              "customer",
+              "agent",
+              "super_admin"
+            ],
+            "example": "super_admin"
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "AdminUpdateUserDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Ama Boateng"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "+233201234567"
+          },
+          "email": {
+            "type": "string",
+            "example": "ama.boateng@example.com"
+          }
+        }
+      },
+      "AnalyticsMetricsDto": {
+        "type": "object",
+        "properties": {
+          "totalOrders": {
+            "type": "number",
+            "example": 1250,
+            "description": "Total number of orders"
+          },
+          "successfulOrders": {
+            "type": "number",
+            "example": 1150,
+            "description": "Number of successful orders"
+          },
+          "failedOrders": {
+            "type": "number",
+            "example": 75,
+            "description": "Number of failed orders"
+          },
+          "pendingOrders": {
+            "type": "number",
+            "example": 25,
+            "description": "Number of pending orders"
+          },
+          "totalRevenue": {
+            "type": "string",
+            "example": "9245.50",
+            "description": "Total revenue (GHS)"
+          },
+          "averageOrderValue": {
+            "type": "string",
+            "example": "7.39",
+            "description": "Average order value"
+          },
+          "successRate": {
+            "type": "number",
+            "example": 92,
+            "description": "Success rate percentage"
+          },
+          "failureRate": {
+            "type": "number",
+            "example": 6,
+            "description": "Failure rate percentage"
+          },
+          "pendingRate": {
+            "type": "number",
+            "example": 2,
+            "description": "Pending rate percentage"
+          }
+        },
+        "required": [
+          "totalOrders",
+          "successfulOrders",
+          "failedOrders",
+          "pendingOrders",
+          "totalRevenue",
+          "averageOrderValue",
+          "successRate",
+          "failureRate",
+          "pendingRate"
+        ]
+      },
+      "TopBundleDto": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "example": "550e8400-e29b-41d4-a716-446655440000",
+            "description": "Bundle ID"
+          },
+          "bundleName": {
+            "type": "string",
+            "example": "MTN 1GB Data",
+            "description": "Bundle name"
+          },
+          "network": {
+            "type": "string",
+            "example": "MTN",
+            "description": "Network provider"
+          },
+          "orders": {
+            "type": "number",
+            "example": 45,
+            "description": "Number of orders"
+          },
+          "revenue": {
+            "type": "string",
+            "example": "225.50",
+            "description": "Total revenue from this bundle"
+          }
+        },
+        "required": [
+          "bundleId",
+          "bundleName",
+          "network",
+          "orders",
+          "revenue"
+        ]
+      },
+      "NetworkRevenueDto": {
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "TELECEL",
+              "AIRTELTIGO"
+            ],
+            "example": "MTN"
+          },
+          "revenue": {
+            "type": "string",
+            "example": 1250.75,
+            "description": "Total revenue for network"
+          },
+          "orders": {
+            "type": "number",
+            "example": 156,
+            "description": "Number of orders for network"
+          },
+          "averageOrderValue": {
+            "type": "string",
+            "example": "8.05",
+            "description": "Average order value"
+          }
+        },
+        "required": [
+          "network",
+          "revenue",
+          "orders",
+          "averageOrderValue"
+        ]
+      },
+      "BundleRevenueDto": {
+        "type": "object",
+        "properties": {
+          "bundleType": {
+            "type": "string",
+            "enum": [
+              "data"
+            ]
+          },
+          "revenue": {
+            "type": "string",
+            "example": 892.5,
+            "description": "Total revenue for bundle type"
+          },
+          "orders": {
+            "type": "number",
+            "example": 98,
+            "description": "Number of orders"
+          },
+          "averageOrderValue": {
+            "type": "string",
+            "example": "9.10",
+            "description": "Average order value"
+          }
+        },
+        "required": [
+          "bundleType",
+          "revenue",
+          "orders",
+          "averageOrderValue"
+        ]
+      },
+      "AnalyticsResponseDto": {
+        "type": "object",
+        "properties": {
+          "metrics": {
+            "description": "Core metrics for the period",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsMetricsDto"
+              }
+            ]
+          },
+          "topBundles": {
+            "description": "Top 5 bundles by order volume",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopBundleDto"
+            }
+          },
+          "byNetwork": {
+            "description": "Revenue breakdown by network",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NetworkRevenueDto"
+            }
+          },
+          "byBundleType": {
+            "description": "Revenue breakdown by bundle type",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BundleRevenueDto"
+            }
+          },
+          "periodStart": {
+            "type": "string",
+            "example": "2024-01-01T00:00:00Z",
+            "description": "Period start date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "example": "2024-01-31T23:59:59Z",
+            "description": "Period end date"
+          }
+        },
+        "required": [
+          "metrics",
+          "topBundles",
+          "byNetwork",
+          "byBundleType",
+          "periodStart",
+          "periodEnd"
+        ]
+      },
+      "PerformanceAnalyticsDto": {
+        "type": "object",
+        "properties": {
+          "paymentSuccessRate": {
+            "type": "number",
+            "example": 95.5,
+            "description": "Payment success rate percentage"
+          },
+          "paymentAttempts": {
+            "type": "number",
+            "example": 2300,
+            "description": "Total payment attempts"
+          },
+          "paymentSuccesses": {
+            "type": "number",
+            "example": 2195,
+            "description": "Successful payments"
+          },
+          "paymentFailures": {
+            "type": "number",
+            "example": 105,
+            "description": "Failed payments"
+          },
+          "fulfillmentSuccessRate": {
+            "type": "number",
+            "example": 96.2,
+            "description": "Fulfillment success rate percentage"
+          },
+          "fulfillmentAttempts": {
+            "type": "number",
+            "example": 1950,
+            "description": "Total fulfillment attempts"
+          },
+          "fulfillmentSuccesses": {
+            "type": "number",
+            "example": 1876,
+            "description": "Successful fulfillments"
+          },
+          "fulfillmentFailures": {
+            "type": "number",
+            "example": 74,
+            "description": "Failed fulfillments"
+          },
+          "averageProcessingTime": {
+            "type": "number",
+            "example": 4.2,
+            "description": "Average order processing time in hours"
+          },
+          "completedWithin30Min": {
+            "type": "number",
+            "example": 98.5,
+            "description": "Orders completed within 30 minutes percentage"
+          },
+          "periodStart": {
+            "type": "string",
+            "example": "2024-01-01T00:00:00Z",
+            "description": "Measurement period start"
+          },
+          "periodEnd": {
+            "type": "string",
+            "example": "2024-01-31T23:59:59Z",
+            "description": "Measurement period end"
+          }
+        },
+        "required": [
+          "paymentSuccessRate",
+          "paymentAttempts",
+          "paymentSuccesses",
+          "paymentFailures",
+          "fulfillmentSuccessRate",
+          "fulfillmentAttempts",
+          "fulfillmentSuccesses",
+          "fulfillmentFailures",
+          "averageProcessingTime",
+          "completedWithin30Min",
+          "periodStart",
+          "periodEnd"
+        ]
+      },
+      "SystemSettingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "example": "otp.max_attempts"
+          },
+          "value": {
+            "type": "string",
+            "example": "12"
+          },
+          "description": {
+            "type": "object",
+            "example": "Maximum OTP attempts before lockout"
+          },
+          "isPublic": {
+            "type": "boolean",
+            "example": false
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "value",
+          "isPublic",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpdateSystemSettingDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "example": "12",
+            "description": "Setting value serialized as text"
+          },
+          "description": {
+            "type": "string",
+            "example": "Maximum OTP attempts before lockout"
+          },
+          "isPublic": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether this setting can be exposed publicly"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "NetworkUnitPriceDto": {
+        "type": "object",
+        "properties": {
+          "retail": {
+            "type": "number",
+            "description": "Retail (customer-facing) price in GHS per GB",
+            "example": 5.5,
+            "minimum": 0
+          },
+          "agent": {
+            "type": "number",
+            "description": "Agent (resale) price in GHS per GB",
+            "example": 4.4,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "retail",
+          "agent"
+        ]
+      },
+      "PricingMatrixDto": {
+        "type": "object",
+        "properties": {
+          "MTN": {
+            "$ref": "#/components/schemas/NetworkUnitPriceDto"
+          },
+          "TELECEL": {
+            "$ref": "#/components/schemas/NetworkUnitPriceDto"
+          },
+          "AIRTELTIGO": {
+            "$ref": "#/components/schemas/NetworkUnitPriceDto"
+          }
+        },
+        "required": [
+          "MTN",
+          "TELECEL",
+          "AIRTELTIGO"
+        ]
+      },
+      "SimulatePaystackWebhookDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "Paystack reference to replay through the real webhook handler. Use the merchant value (e.g. TXN-...) — the Paystack-side ref will be derived from it inside the handler.",
+            "example": "WLT-7C3F12_1716393945000"
+          }
+        },
+        "required": [
+          "reference"
+        ]
+      },
+      "SimulatePaystackWebhookResponseDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "dispatchedTo": {
+            "type": "string",
+            "enum": [
+              "wallet_deposit",
+              "order_payment"
+            ]
+          },
+          "handlerCompleted": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "description": "Friendly note — the actual financial outcome (credited / already-paid / verification-failed) is captured in application logs and audit entries."
+          }
+        },
+        "required": [
+          "reference",
+          "dispatchedTo",
+          "handlerCompleted",
+          "note"
+        ]
+      },
+      "WalletAdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "credit",
+              "debit",
+              "reverse"
+            ],
+            "example": "credit"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Adjustment amount in GHS, positive. Required for CREDIT/DEBIT, ignored for REVERSE.",
+            "example": 10
+          },
+          "reverseLedgerEntryId": {
+            "type": "string",
+            "description": "ID of the ledger entry to reverse. Required for REVERSE only.",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Human-readable reason. Required, audit-logged.",
+            "example": "Manual correction for stuck order TXN-D94FD72D5741"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Idempotency key. Re-posting with the same key returns the existing ledger entry instead of creating a duplicate. Auto-generated server-side if omitted.",
+            "example": "admin-adjust-2026-05-22-001"
+          }
+        },
+        "required": [
+          "operation",
+          "reason"
+        ]
+      },
+      "WalletAdjustmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "walletId": {
+            "type": "string"
+          },
+          "ledgerEntryId": {
+            "type": "string"
+          },
+          "balanceAfter": {
+            "type": "number",
+            "description": "Wallet balance after the adjustment."
+          },
+          "idempotentReplay": {
+            "type": "boolean",
+            "description": "true when this call did not create a new entry — caller hit idempotency."
+          }
+        },
+        "required": [
+          "walletId",
+          "ledgerEntryId",
+          "balanceAfter",
+          "idempotentReplay"
+        ]
+      }
+    }
+  }
+}

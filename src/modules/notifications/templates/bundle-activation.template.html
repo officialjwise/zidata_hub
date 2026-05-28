@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bundle Activation</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f4f4f4;
+    }
+    .container {
+      background-color: #ffffff;
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center;
+      border-bottom: 3px solid #ff6f00;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #ff6f00;
+      margin: 0;
+      font-size: 28px;
+    }
+    .active-badge {
+      display: inline-block;
+      background-color: #4caf50;
+      color: white;
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    .content {
+      margin: 20px 0;
+    }
+    .content h2 {
+      color: #ff6f00;
+      font-size: 20px;
+      margin-top: 0;
+    }
+    .bundle-info {
+      background-color: #fff3e0;
+      border-left: 4px solid #ff6f00;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .bundle-info h3 {
+      margin-top: 0;
+      color: #e65100;
+    }
+    .bundle-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+    }
+    .bundle-item:last-child {
+      border-bottom: none;
+    }
+    .bundle-label {
+      color: #555;
+      font-weight: 600;
+    }
+    .bundle-value {
+      font-weight: bold;
+      color: #e65100;
+    }
+    .ussd-code {
+      background-color: #f0f0f0;
+      border: 2px dashed #ff6f00;
+      padding: 20px;
+      margin: 20px 0;
+      text-align: center;
+      border-radius: 4px;
+    }
+    .ussd-code-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 10px;
+    }
+    .ussd-code-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #ff6f00;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 2px;
+    }
+    .ussd-code-instruction {
+      font-size: 13px;
+      color: #666;
+      margin-top: 10px;
+    }
+    .quick-tips {
+      background-color: #e8f5e9;
+      border-left: 4px solid #4caf50;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .quick-tips h4 {
+      margin-top: 0;
+      color: #2e7d32;
+    }
+    .quick-tips ul {
+      margin: 10px 0;
+      padding-left: 20px;
+    }
+    .quick-tips li {
+      margin: 5px 0;
+      color: #2e7d32;
+    }
+    .validity-warning {
+      background-color: #fff3cd;
+      border: 1px solid #ffc107;
+      border-left: 4px solid #ff9800;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+      color: #856404;
+    }
+    .support-section {
+      background-color: #f5f5f5;
+      border: 1px solid #ddd;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .support-section h4 {
+      margin-top: 0;
+      color: #333;
+    }
+    .cta-button {
+      display: inline-block;
+      background-color: #ff6f00;
+      color: white;
+      padding: 12px 30px;
+      text-decoration: none;
+      border-radius: 4px;
+      margin: 20px auto;
+      font-weight: bold;
+      text-align: center;
+      width: fit-content;
+    }
+    .cta-button:hover {
+      background-color: #e65100;
+    }
+    .footer {
+      border-top: 1px solid #ddd;
+      padding-top: 20px;
+      margin-top: 30px;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🚀 Bundle Activated!</h1>
+      <span class="active-badge">✓ ACTIVE</span>
+    </div>
+
+    <div class="content">
+      <h2>Hi {{NAME}},</h2>
+      <p>Your data bundle is now active and ready to use! Here are your bundle details:</p>
+
+      <div class="bundle-info">
+        <h3>📱 Active Bundle Information</h3>
+        <div class="bundle-item">
+          <span class="bundle-label">Network:</span>
+          <span class="bundle-value">{{NETWORK}}</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Bundle Plan:</span>
+          <span class="bundle-value">{{BUNDLE_NAME}}</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Data Volume:</span>
+          <span class="bundle-value">{{DATA_VOLUME}}</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Activation Time:</span>
+          <span class="bundle-value">{{ACTIVATION_TIME}}</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Valid Until:</span>
+          <span class="bundle-value">{{EXPIRY_DATE}} {{EXPIRY_TIME}}</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Duration:</span>
+          <span class="bundle-value">{{VALIDITY_PERIOD}}</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Speed:</span>
+          <span class="bundle-value">{{SPEED}} Mbps</span>
+        </div>
+        <div class="bundle-item">
+          <span class="bundle-label">Phone Line:</span>
+          <span class="bundle-value">{{PHONE_NUMBER}}</span>
+        </div>
+      </div>
+
+      <div class="ussd-code">
+        <div class="ussd-code-label">Check Your Balance Using:</div>
+        <div class="ussd-code-value">{{USSD_CODE}}</div>
+        <div class="ussd-code-instruction">Dial this code on your phone to check remaining data</div>
+      </div>
+
+      <div class="quick-tips">
+        <h4>💡 Quick Tips to Maximize Your Bundle</h4>
+        <ul>
+          <li>📊 Check your remaining data regularly using {{USSD_CODE}}</li>
+          <li>🌐 Connect to WiFi when available to save your mobile data</li>
+          <li>🎬 Disable auto-play for videos on social media</li>
+          <li>📲 Use data saver modes in your apps and browser</li>
+          <li>⏸️ Close background apps that use data</li>
+          <li>🔄 Set up auto-renewal to never miss data again</li>
+        </ul>
+      </div>
+
+      <div class="validity-warning">
+        <strong>⏰ Important Reminder:</strong> Your bundle will expire on <strong>{{EXPIRY_DATE}} at {{EXPIRY_TIME}}</strong>. Any unused data will be lost. Consider setting up auto-renewal to maintain continuous coverage.
+      </div>
+
+      <div style="text-align: center;">
+        <a href="{{APP_URL}}/dashboard/bundles" class="cta-button">Manage Bundles</a>
+      </div>
+
+      <div class="support-section">
+        <h4>🎯 What's Next?</h4>
+        <p><strong>Auto-Renewal:</strong> Would you like to set up automatic bundle renewal? Enable it in your dashboard to ensure you never run out of data!</p>
+        <p><strong>Multiple Bundles:</strong> You can activate multiple bundles on the same phone. Check our latest offers in the catalog.</p>
+        <p><strong>Share Your Data:</strong> Need help? Share your bundle with family or friends by purchasing bundles for their numbers.</p>
+      </div>
+
+      <p>If you experience any issues with your bundle:</p>
+      <p>
+        Phone: {{SUPPORT_PHONE}}<br>
+        Email: {{SUPPORT_EMAIL}}<br>
+        Live Chat: {{APP_URL}}/support<br>
+        Hours: Monday - Friday, 9 AM - 6 PM GMT
+      </p>
+
+      <p style="font-size: 14px; margin-top: 20px;">
+        <strong>📝 Note:</strong> Keep this email for your records. It includes your activation details and bundle validity period.
+      </p>
+    </div>
+
+    <div class="footer">
+      <p>&copy; {{CURRENT_YEAR}} Telecom Fintech. All rights reserved.</p>
+      <p>This is an automated message. Please do not reply to this email.</p>
+    </div>
+  </div>
+</body>
+</html>

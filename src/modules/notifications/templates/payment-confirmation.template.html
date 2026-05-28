@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Confirmation</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f4f4f4;
+    }
+    .container {
+      background-color: #ffffff;
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center;
+      border-bottom: 3px solid #4caf50;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #4caf50;
+      margin: 0;
+      font-size: 28px;
+    }
+    .success-badge {
+      display: inline-block;
+      background-color: #4caf50;
+      color: white;
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    .content {
+      margin: 20px 0;
+    }
+    .content h2 {
+      color: #4caf50;
+      font-size: 20px;
+      margin-top: 0;
+    }
+    .payment-box {
+      background-color: #e8f5e9;
+      border-left: 4px solid #4caf50;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .payment-box h3 {
+      margin-top: 0;
+      color: #2e7d32;
+    }
+    .payment-detail {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+    }
+    .payment-detail:last-child {
+      border-bottom: none;
+    }
+    .payment-detail-label {
+      color: #555;
+    }
+    .payment-detail-value {
+      font-weight: bold;
+      color: #2e7d32;
+    }
+    .transaction-ref {
+      background-color: #f0f0f0;
+      border: 1px dashed #999;
+      padding: 15px;
+      margin: 20px 0;
+      font-family: 'Courier New', monospace;
+      text-align: center;
+      border-radius: 4px;
+    }
+    .transaction-ref-label {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+    .transaction-ref-code {
+      font-size: 16px;
+      font-weight: bold;
+      color: #4caf50;
+      word-break: break-all;
+    }
+    .receipt-section {
+      background-color: #f9f9f9;
+      border: 1px solid #ddd;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .receipt-section h4 {
+      margin-top: 0;
+      color: #333;
+    }
+    .receipt-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 14px;
+    }
+    .receipt-total {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-top: 2px solid #ddd;
+      border-bottom: 2px solid #ddd;
+      margin-top: 10px;
+      font-weight: bold;
+      font-size: 16px;
+    }
+    .cta-button {
+      display: inline-block;
+      background-color: #4caf50;
+      color: white;
+      padding: 12px 30px;
+      text-decoration: none;
+      border-radius: 4px;
+      margin: 20px auto;
+      font-weight: bold;
+      text-align: center;
+      width: fit-content;
+    }
+    .cta-button:hover {
+      background-color: #388e3c;
+    }
+    .info-box {
+      background-color: #e3f2fd;
+      border-left: 4px solid #2196f3;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+      color: #0d47a1;
+      font-size: 14px;
+    }
+    .footer {
+      border-top: 1px solid #ddd;
+      padding-top: 20px;
+      margin-top: 30px;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>💳 Payment Confirmed</h1>
+      <span class="success-badge">✓ SUCCESS</span>
+    </div>
+
+    <div class="content">
+      <h2>Hi {{NAME}},</h2>
+      <p>Your payment has been successfully processed! Thank you for your transaction.</p>
+
+      <div class="payment-box">
+        <h3>Payment Details</h3>
+        <div class="payment-detail">
+          <span class="payment-detail-label">Amount:</span>
+          <span class="payment-detail-value">GHS {{AMOUNT}}</span>
+        </div>
+        <div class="payment-detail">
+          <span class="payment-detail-label">Payment Method:</span>
+          <span class="payment-detail-value">{{PAYMENT_METHOD}}</span>
+        </div>
+        <div class="payment-detail">
+          <span class="payment-detail-label">Date & Time:</span>
+          <span class="payment-detail-value">{{PAYMENT_DATE}}</span>
+        </div>
+        <div class="payment-detail">
+          <span class="payment-detail-label">Status:</span>
+          <span class="payment-detail-value">{{PAYMENT_STATUS}}</span>
+        </div>
+        <div class="payment-detail">
+          <span class="payment-detail-label">Purpose:</span>
+          <span class="payment-detail-value">{{PAYMENT_PURPOSE}}</span>
+        </div>
+      </div>
+
+      <div class="transaction-ref">
+        <div class="transaction-ref-label">Transaction Reference (Save for your records):</div>
+        <div class="transaction-ref-code">{{TRANSACTION_REF}}</div>
+      </div>
+
+      <div class="receipt-section">
+        <h4>📄 Receipt Summary</h4>
+        <div class="receipt-item">
+          <span>Order ID:</span>
+          <span>{{ORDER_ID}}</span>
+        </div>
+        <div class="receipt-item">
+          <span>Merchant:</span>
+          <span>{{MERCHANT_NAME}}</span>
+        </div>
+        <div class="receipt-item">
+          <span>Account:</span>
+          <span>{{ACCOUNT_INFO}}</span>
+        </div>
+        <div class="receipt-total">
+          <span>Total Paid:</span>
+          <span>GHS {{AMOUNT}}</span>
+        </div>
+      </div>
+
+      <div style="text-align: center;">
+        <a href="{{APP_URL}}/transactions/{{TRANSACTION_ID}}" class="cta-button">View Receipt</a>
+      </div>
+
+      <div class="info-box">
+        <strong>📋 What Happens Next?</strong>
+        <p style="margin: 10px 0;">Your order will be processed shortly. You will receive:</p>
+        <ul style="margin: 5px 0; padding-left: 20px;">
+          <li>Order confirmation email within 5 minutes</li>
+          <li>Fulfillment notification once your order is being prepared</li>
+          <li>Delivery tracking information</li>
+        </ul>
+      </div>
+
+      <p style="margin-top: 20px;"><strong>💡 Important:</strong></p>
+      <ul style="margin: 10px 0;">
+        <li>Keep your transaction reference ({{TRANSACTION_REF}}) for dispute resolution</li>
+        <li>Do not share your transaction details with anyone</li>
+        <li>For refund inquiries, contact support within 30 days of payment</li>
+      </ul>
+
+      <p>If you need help or have questions:</p>
+      <p>
+        Phone: {{SUPPORT_PHONE}}<br>
+        Email: {{SUPPORT_EMAIL}}<br>
+        Hours: Monday - Friday, 9 AM - 6 PM GMT
+      </p>
+    </div>
+
+    <div class="footer">
+      <p>&copy; {{CURRENT_YEAR}} Telecom Fintech. All rights reserved.</p>
+      <p>This is an automated message. Please do not reply to this email.</p>
+    </div>
+  </div>
+</body>
+</html>

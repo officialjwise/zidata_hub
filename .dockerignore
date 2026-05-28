@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.gitignore
+*.md
+.env
+.env.*
+!.env.example
+coverage
+.nyc_output
+test
+**/*.spec.ts
+**/*.test.ts
+.eslintrc*
+.prettierrc*

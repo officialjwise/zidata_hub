@@ -1,0 +1,49 @@
+# Production Caddy config. Caddy fetches Let's Encrypt certs automatically
+# for any hostname listed below — make sure the A record for that hostname
+# points at this VM BEFORE first boot or cert issuance will fail.
+
+{
+    email admin@typhonicdatahub.com
+    servers {
+        protocols h1 h2 h3
+    }
+}
+
+api.typhonicdatahub.com {
+    encode gzip zstd
+
+    # Trust X-Forwarded-* only from Caddy itself (single-hop reverse proxy).
+    request_body {
+        max_size 10MB
+    }
+
+    # Light-touch rate limit at the edge — the app does its own per-route
+    # limits, this is just to keep abuse from saturating the container.
+    @abuse {
+        path /api/v1/auth/* /api/v1/payments/webhooks/*
+    }
+
+    reverse_proxy app:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        health_uri /api/v1/health
+        health_interval 30s
+        health_timeout 5s
+    }
+
+    log {
+        output stdout
+        format console
+        level INFO
+    }
+}
+
+# Apex + www are served by the Cloudflare Worker (TanStack Start frontend) via
+# Worker Custom Domains. Don't define them here — Caddy on the VM only handles
+# the API. If apex traffic still hits the VM (e.g. before CF nameservers are
+# active), respond with a clean redirect to the Worker URL rather than the
+# broken infinite-redirect we had before.
+typhonicdatahub.com, www.typhonicdatahub.com {
+    redir https://typhonic-data-hub.danielamoakokodua698.workers.dev{uri} 302
+}

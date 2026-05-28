@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Confirmation</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #f4f4f4;
+    }
+    .container {
+      background-color: #ffffff;
+      border-radius: 8px;
+      padding: 30px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .header {
+      text-align: center;
+      border-bottom: 3px solid #9c27b0;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+    }
+    .header h1 {
+      color: #9c27b0;
+      margin: 0;
+      font-size: 28px;
+    }
+    .status-badge {
+      display: inline-block;
+      background-color: #ff9800;
+      color: white;
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    .content {
+      margin: 20px 0;
+    }
+    .content h2 {
+      color: #9c27b0;
+      font-size: 20px;
+      margin-top: 0;
+    }
+    .order-details {
+      background-color: #f5f5f5;
+      border-left: 4px solid #9c27b0;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .order-details h3 {
+      margin-top: 0;
+      color: #9c27b0;
+    }
+    .detail-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .detail-item:last-child {
+      border-bottom: none;
+    }
+    .detail-label {
+      font-weight: 500;
+      color: #666;
+    }
+    .detail-value {
+      font-weight: bold;
+      color: #333;
+    }
+    .timeline {
+      background-color: #f0f0f0;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .timeline h3 {
+      margin-top: 0;
+      color: #333;
+    }
+    .timeline-step {
+      display: flex;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #ddd;
+    }
+    .timeline-step:last-child {
+      border-bottom: none;
+    }
+    .timeline-status {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background-color: #9c27b0;
+      color: white;
+      text-align: center;
+      line-height: 24px;
+      margin-right: 10px;
+      font-weight: bold;
+      font-size: 12px;
+    }
+    .timeline-status.completed {
+      background-color: #4caf50;
+    }
+    .timeline-status.processing {
+      background-color: #ff9800;
+    }
+    .timeline-text {
+      flex: 1;
+    }
+    .timeline-time {
+      font-size: 12px;
+      color: #999;
+    }
+    .info-box {
+      background-color: #fce4ec;
+      border-left: 4px solid #e91e63;
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 4px;
+      color: #880e4f;
+    }
+    .cta-button {
+      display: inline-block;
+      background-color: #9c27b0;
+      color: white;
+      padding: 12px 30px;
+      text-decoration: none;
+      border-radius: 4px;
+      margin: 20px auto;
+      font-weight: bold;
+      text-align: center;
+      width: fit-content;
+    }
+    .cta-button:hover {
+      background-color: #7b1fa2;
+    }
+    .footer {
+      border-top: 1px solid #ddd;
+      padding-top: 20px;
+      margin-top: 30px;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📦 Order Confirmation</h1>
+      <span class="status-badge">⏳ PENDING</span>
+    </div>
+
+    <div class="content">
+      <h2>Hi {{NAME}},</h2>
+      <p>Thank you for your order! We have received your order and it's being processed. Here are your order details:</p>
+
+      <div class="order-details">
+        <h3>Order Information</h3>
+        <div class="detail-item">
+          <span class="detail-label">Order ID:</span>
+          <span class="detail-value">{{ORDER_ID}}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Order Date:</span>
+          <span class="detail-value">{{ORDER_DATE}}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Order Status:</span>
+          <span class="detail-value">{{ORDER_STATUS}}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Items:</span>
+          <span class="detail-value">{{ITEM_COUNT}}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Subtotal:</span>
+          <span class="detail-value">GHS {{SUBTOTAL}}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Delivery Fee:</span>
+          <span class="detail-value">GHS {{DELIVERY_FEE}}</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label" style="border-top: 2px solid #ddd; padding-top: 8px;">Total Amount:</span>
+          <span class="detail-value" style="border-top: 2px solid #ddd; padding-top: 8px;">GHS {{TOTAL_AMOUNT}}</span>
+        </div>
+      </div>
+
+      <div class="timeline">
+        <h3>📍 Order Progress</h3>
+        <div class="timeline-step">
+          <span class="timeline-status completed">✓</span>
+          <div class="timeline-text">
+            <strong>Order Placed</strong>
+            <div class="timeline-time">{{ORDER_DATE}}</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <span class="timeline-status processing">⟳</span>
+          <div class="timeline-text">
+            <strong>Processing</strong>
+            <div class="timeline-time">Expected completion within 24 hours</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <span class="timeline-status">○</span>
+          <div class="timeline-text">
+            <strong>Payment Confirmed</strong>
+            <div class="timeline-time">Pending</div>
+          </div>
+        </div>
+        <div class="timeline-step">
+          <span class="timeline-status">○</span>
+          <div class="timeline-text">
+            <strong>Delivery</strong>
+            <div class="timeline-time">Pending</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <strong>🔔 What Happens Next?</strong>
+        <p style="margin: 10px 0;">We're processing your order. You will receive email notifications at each stage:</p>
+        <ul style="margin: 5px 0; padding-left: 20px;">
+          <li>Payment confirmation</li>
+          <li>Order is being fulfilled</li>
+          <li>Ready for delivery/pickup</li>
+        </ul>
+      </div>
+
+      <p><strong>Order Summary Details:</strong></p>
+      <ul style="margin: 10px 0;">
+        <li>Delivery Address: {{DELIVERY_ADDRESS}}</li>
+        <li>Contact Phone: {{CONTACT_PHONE}}</li>
+        <li>Expected Delivery: {{EXPECTED_DELIVERY}}</li>
+      </ul>
+
+      <div style="text-align: center;">
+        <a href="{{APP_URL}}/orders/{{ORDER_ID}}" class="cta-button">Track Your Order</a>
+      </div>
+
+      <p>If you have any questions about your order:</p>
+      <p>
+        Phone: {{SUPPORT_PHONE}}<br>
+        Email: {{SUPPORT_EMAIL}}<br>
+        Hours: Monday - Friday, 9 AM - 6 PM GMT
+      </p>
+    </div>
+
+    <div class="footer">
+      <p>&copy; {{CURRENT_YEAR}} Telecom Fintech. All rights reserved.</p>
+      <p>This is an automated message. Please do not reply to this email.</p>
+    </div>
+  </div>
+</body>
+</html>
