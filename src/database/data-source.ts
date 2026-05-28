@@ -3,8 +3,11 @@ import { DataSource } from 'typeorm';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
-// Load environment variables before DataSource initialization
+// Load environment variables before DataSource initialization. Prefer
+// `.env.development` if present, otherwise fall back to `.env`. dotenv
+// won't override variables already set, so the first call wins per key.
 dotenv.config({ path: path.resolve(__dirname, '../../.env.development') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
  * TypeORM DataSource used exclusively by the TypeORM CLI for migrations.
@@ -22,7 +25,7 @@ export const AppDataSource = new DataSource({
   port: parseInt(process.env['DB_PORT'] ?? '5432', 10),
   username: process.env['DB_USERNAME'] ?? 'postgres',
   password: process.env['DB_PASSWORD'] ?? 'postgres',
-  database: process.env['DB_DATABASE'] ?? 'telecom_fintech',
+  database: process.env['DB_DATABASE'] ?? 'zidata_hub',
   synchronize: false,
   logging: true,
   entities: [path.resolve(__dirname, '../**/*.entity{.ts,.js}')],

@@ -1,104 +1,71 @@
 version: '3.9'
 
-# Development compose — hot reload, pgAdmin, exposed ports for local tooling
+# Local dev stack for zidata-hub. Container names and host ports are
+# project-scoped (zidata_*, 5436 / 6381 / 5052) so this stack can run
+# alongside other postgres / redis instances on the same machine without
+# colliding. pgAdmin sits behind the `tools` profile — bring it up with
+# `docker compose --profile tools up -d` when you want a UI; leave it off
+# for the API-only loop to save resources.
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: telecom_postgres_dev
+    container_name: zidata_postgres
     environment:
-      POSTGRES_DB: telecom_fintech
+      POSTGRES_DB: zidata_hub
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - '5555:5432'
+      - '5436:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - zidata_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_DATABASE:-telecom_fintech}']
-      interval: 10s
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d zidata_hub']
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 10
+      start_period: 5s
     networks:
-      - telecom_network
+      - zidata_network
 
   redis:
     image: redis:7-alpine
-    container_name: telecom_redis_dev
+    container_name: zidata_redis
     ports:
-      - '6380:6379'
+      - '6381:6379'
     volumes:
-      - redis_data:/data
+      - zidata_redis_data:/data
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
     networks:
-      - telecom_network
-
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: development
-    container_name: telecom_app_dev
-    environment:
-      NODE_ENV: development
-      PORT: "3000"
-      CORS_ORIGINS: "http://localhost:3000,http://localhost:5173"
-      FRONTEND_URL: "http://localhost:3000"
-      # Database
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_USERNAME: postgres
-      DB_PASSWORD: postgres
-      DB_DATABASE: telecom_fintech
-      DB_SSL: "false"
-      # Redis
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
-      REDIS_PASSWORD: ""
-      # JWT
-      JWT_SECRET: "dev-jwt-secret-at-least-32-characters-long-here"
-      JWT_ACCESS_EXPIRES_IN: "1h"
-      JWT_REFRESH_SECRET: "dev-refresh-secret-at-least-32-chars-here"
-      JWT_REFRESH_EXPIRES_IN: "7d"
-    ports:
-      - '3000:3000'
-    volumes:
-      # Mount source for hot reload
-      - ./src:/app/src
-    command: npm run start:dev
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - telecom_network
-    restart: unless-stopped
+      - zidata_network
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: telecom_pgadmin
+    container_name: zidata_pgadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@telecomfintech.gh
+      PGADMIN_DEFAULT_EMAIL: admin@zidatahub.local
       PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
     ports:
-      - '5050:80'
+      - '5052:80'
+    volumes:
+      - zidata_pgadmin_data:/var/lib/pgadmin
     depends_on:
       - postgres
     networks:
-      - telecom_network
+      - zidata_network
     profiles:
-      - tools  # Start with: docker-compose --profile tools up
+      - tools
 
 volumes:
-  postgres_data:
-  redis_data:
+  zidata_postgres_data:
+  zidata_redis_data:
+  zidata_pgadmin_data:
 
 networks:
-  telecom_network:
+  zidata_network:
     driver: bridge
